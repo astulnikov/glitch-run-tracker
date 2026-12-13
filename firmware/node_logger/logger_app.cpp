@@ -46,7 +46,9 @@ uint32_t g_lastSyncMs = 0;
 uint32_t g_lastHealthMs = 0;
 uint32_t g_lastStorageRetryMs = 0;
 uint32_t g_lastImuRetryMs = 0;
+#if LOW_BATTERY_MV > 0
 uint8_t g_lowBatteryCount = 0;
+#endif
 
 uint64_t deviceId() {
   return (static_cast<uint64_t>(NRF_FICR->DEVICEID[1]) << 32) | NRF_FICR->DEVICEID[0];
@@ -364,16 +366,16 @@ void periodicLogging() {
     if (timebase::ensureCrystal()) logEvent(grl::kEventClockRestart, 0);
     writeHealth();
 
-    if (LOW_BATTERY_MV > 0) {
-      const uint16_t batteryMv = readBatteryMv();
-      g_lowBatteryCount = (batteryMv < LOW_BATTERY_MV) ? g_lowBatteryCount + 1 : 0;
-      if (g_lowBatteryCount >= 3) {
-        stopLogging(grl::kEventLowBattery, batteryMv);
-        led::set(led::kOff);
-        led::update();
-        systemOff(PIN_LSM6DS3TR_C_INT1, HIGH);  // deepest sleep; only a power cycle restarts it
-      }
+#if LOW_BATTERY_MV > 0
+    const uint16_t batteryMv = readBatteryMv();
+    g_lowBatteryCount = (batteryMv < LOW_BATTERY_MV) ? g_lowBatteryCount + 1 : 0;
+    if (g_lowBatteryCount >= 3) {
+      stopLogging(grl::kEventLowBattery, batteryMv);
+      led::set(led::kOff);
+      led::update();
+      systemOff(PIN_LSM6DS3TR_C_INT1, HIGH);  // deepest sleep; only a power cycle restarts it
     }
+#endif
   }
 
   if (!g_storageOk) {

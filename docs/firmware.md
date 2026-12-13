@@ -4,9 +4,9 @@
 into a stand-alone motion logger: it samples the on-board motion sensor 416 times a second and
 writes everything to a microSD card. There is no radio in this version.
 
-> **State of this code.** It has been checked for C++ syntax on a laptop against stand-in headers,
-> and the file format has a passing round-trip test. It has **not** been compiled with the real
-> board package and has **never run on a board**. Expect to fix things on first contact with
+> **State of this code.** It compiles without warnings for the XIAO nRF52840 Sense (Seeed nRF52
+> Boards 1.1.13, arduino-cli 1.6.0; 71 kB, 8 % of flash), and the file format has a passing
+> round-trip test. It has **never run on a board**. Expect to fix things on first contact with
 > hardware; the list at the end of this page says where to look first.
 
 ## Build and flash
@@ -44,9 +44,16 @@ arduino-cli compile --fqbn Seeeduino:nrf52:xiaonRF52840Sense firmware/node_logge
 arduino-cli upload --fqbn Seeeduino:nrf52:xiaonRF52840Sense -p <port> firmware/node_logger
 ```
 
-The sketch uses two libraries that come with the board package: **SdFat - Adafruit Fork** and
-**Adafruit TinyUSB**. If the compiler cannot find `SdFat.h`, install "SdFat - Adafruit Fork" from
-the Library Manager.
+The sketch uses two libraries that come with the board package: **SdFat - Adafruit Fork** (2.2.1)
+and **Adafruit TinyUSB** (1.7.0). Nothing has to be installed from the Library Manager.
+
+On macOS the board package's last build step can fail in two ways, both after the code itself has
+compiled:
+
+- `exec: "python": executable file not found`: the package calls `python`, and macOS only has
+  `python3`. Put a link named `python` that points to `python3` in a folder on your `PATH`.
+- `Click will abort further execution because Python was configured to use ASCII`: run the build
+  with `LC_ALL=en_US.UTF-8` set.
 
 If an upload fails because the board does not answer, press the reset button twice quickly. That
 puts it in bootloader mode, where it accepts uploads.
@@ -262,8 +269,7 @@ Check these first if something misbehaves. Each is an assumption the code makes.
 
 | Assumption | Where | How to check |
 |---|---|---|
-| The sketch compiles with the real board package | everything | Compile it |
-| TIMER4 is not used by the board package or its libraries | `timebase.cpp` | Timestamps advance steadily; "anchor scatter" is small |
+| TIMER4 is free. No use of it was found in the board package's core or in the libraries this sketch links | `timebase.cpp` | Timestamps advance steadily; "anchor scatter" is small |
 | The sensor's interrupt fires exactly when the buffer holds 32 sets | `logger_app.cpp`, `anchorIndex` | "Read lag" line of the decoder, see above |
 | One long I2C read returns consecutive buffer words | `imu_lsm6ds3.cpp` | A node at rest shows a steady 1 g, not values jumping between axes |
 | Order of values in a set is gyro x, y, z then accel x, y, z | `imu_lsm6ds3.cpp`, decoder | At rest the accel columns show 1 g and the gyro columns near zero |

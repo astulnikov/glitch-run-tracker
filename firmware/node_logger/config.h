@@ -47,4 +47,6 @@
 #define BATTERY_DIVIDER_BOTTOM_KOHM 510
 // Stop logging below this battery voltage. 0 disables the check; it stays disabled until the
 // divider above is confirmed, because a wrong value would stop a healthy node at power-on.
+#ifndef LOW_BATTERY_MV
 #define LOW_BATTERY_MV 0
+#endif

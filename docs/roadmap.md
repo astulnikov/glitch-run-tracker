@@ -4,7 +4,7 @@ Ordered so that each step answers a question the next one depends on.
 
 ## 1. One node on the bench
 
-- [ ] Compile the firmware with the real board package and fix what breaks.
+- [x] Compile the firmware with the real board package.
 - [ ] Flash a bare XIAO, run the USB self-check.
 - [ ] Wire the card, record on battery, decode the file.
 - [ ] Work through the table "Not yet confirmed on hardware" in [firmware.md](firmware.md).
