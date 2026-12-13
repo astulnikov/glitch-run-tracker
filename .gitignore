@@ -1,0 +1,19 @@
+# Arduino build output
+build/
+*.hex
+*.uf2
+*.zip
+
+# Python
+__pycache__/
+*.pyc
+
+# Recordings and decoded data: large, and not source
+*.GRL
+*.grl
+*.csv
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/

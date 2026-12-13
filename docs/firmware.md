@@ -1,0 +1,283 @@
+# Node firmware
+
+`firmware/node_logger` is an Arduino sketch for the Seeed XIAO nRF52840 Sense. It turns the board
+into a stand-alone motion logger: it samples the on-board motion sensor 416 times a second and
+writes everything to a microSD card. There is no radio in this version.
+
+> **State of this code.** It has been checked for C++ syntax on a laptop against stand-in headers,
+> and the file format has a passing round-trip test. It has **not** been compiled with the real
+> board package and has **never run on a board**. Expect to fix things on first contact with
+> hardware; the list at the end of this page says where to look first.
+
+## Build and flash
+
+Board package: **Seeed nRF52 Boards** (version 1.1.13 at the time of writing). Do not use
+"Seeed nRF52 mbed-enabled Boards"; the sketch depends on libraries that only the first one ships.
+
+### Arduino IDE
+
+1. *Settings → Additional boards manager URLs*:
+   `https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json`
+2. *Boards Manager*: install **Seeed nRF52 Boards**.
+3. *Tools → Board*: **Seeed XIAO nRF52840 Sense**.
+4. Open `firmware/node_logger/node_logger.ino` and upload.
+
+### Command line
+
+```bash
+arduino-cli config add board_manager.additional_urls https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
+```
+
+```bash
+arduino-cli core update-index
+```
+
+```bash
+arduino-cli core install Seeeduino:nrf52
+```
+
+```bash
+arduino-cli compile --fqbn Seeeduino:nrf52:xiaonRF52840Sense firmware/node_logger
+```
+
+```bash
+arduino-cli upload --fqbn Seeeduino:nrf52:xiaonRF52840Sense -p <port> firmware/node_logger
+```
+
+The sketch uses two libraries that come with the board package: **SdFat - Adafruit Fork** and
+**Adafruit TinyUSB**. If the compiler cannot find `SdFat.h`, install "SdFat - Adafruit Fork" from
+the Library Manager.
+
+If an upload fails because the board does not answer, press the reset button twice quickly. That
+puts it in bootloader mode, where it accepts uploads.
+
+## Using a node
+
+The node has no buttons. Its mode depends on USB power when it starts.
+
+| At start-up | Mode | What it does |
+|---|---|---|
+| No USB power | **Logging** | Creates the next `LOGnnnnn.GRL` on the card and records until power is cut |
+| USB power | **Docked** | Does not record. The card appears on the computer as a drive |
+
+Plugging or unplugging USB restarts the node into the other mode. A USB charger without a computer
+also counts as USB power, so a node does not log while charging.
+
+- **Start recording:** switch the node on with nothing plugged in.
+- **Stop recording:** switch it off or plug it in. At most the last 2 seconds are lost on a
+  power cut.
+- **Copy files:** plug into a computer, copy the `.GRL` files, delete them from the card if you
+  like, eject the drive, unplug.
+- **Which card is which:** the node writes `NODE.TXT` with its device identifier on first use.
+
+### LED
+
+| Pattern (repeats every 2 s) | Meaning |
+|---|---|
+| One short green flash | Logging |
+| Blue, 1 s on, 1 s off | Docked, card available as a drive |
+| Two red flashes | Card problem: missing, not FAT32, wiring, or a failed write |
+| Three red flashes | Motion sensor not answering |
+
+In logging mode the node keeps trying to recover from both errors every 5 seconds.
+
+### Self-check over USB
+
+While docked, open a serial monitor on the node's port and press any key. It prints the device
+identifier, whether the crystal clock started, the card size, one accelerometer reading (a node
+lying flat should show about 1 g on one axis) and the battery voltage.
+
+### Aligning nodes in time
+
+Each node timestamps with its own clock, which starts at zero at power-on. To put several nodes on
+one timeline:
+
+1. Switch all nodes on.
+2. Put them together in one box or hold them in one hand and give three sharp shakes.
+3. Mount them and ride.
+4. At the end, before switching off, take them off and shake them together again.
+
+The shared shakes appear in every recording. Matching them gives each node's clock offset, and the
+difference between the first and second match gives its drift. The tool that does this matching is
+not written yet.
+
+## Settings
+
+All in `firmware/node_logger/config.h`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `SD_CS_PIN` | 7 | The XIAO pad wired to the breakout's CS |
+| `SD_SPI_MHZ` | 8 | Card bus speed; lower it if long wires cause card errors |
+| `IMU_WATERMARK_SETS` | 32 | Samples the sensor collects before waking the processor (77 ms) |
+| `STORAGE_SYNC_MS` | 2000 | How much data a power cut can cost |
+| `LOW_BATTERY_MV` | 0 (off) | Stop logging below this voltage. Enable only after checking the battery reading against a multimeter |
+
+Sample rate and ranges are fixed in `imu_lsm6ds3.cpp`: 416 Hz, ±16 g, ±2000 degrees/s.
+
+## How it works
+
+```
+sensor chip                    processor                           card
++-----------+   interrupt at  +--------------------------------+   +---------+
+| samples   |   32 sets       | capture clock at the interrupt |   | LOGnnnnn|
+| at 416 Hz |---------------->| read the buffered sets         |-->| .GRL    |
+| into its  |   I2C read      | write one batch record         |   |         |
+| buffer    |<----------------| every 2 s: flush to card       |   +---------+
++-----------+                 | every 10 s: health record      |
+                              +--------------------------------+
+```
+
+- **The sensor keeps time, not the processor.** The sensor samples by itself at a steady rate into
+  an internal buffer of 341 sample sets (0.8 s; buffer size from memory of the datasheet). The processor only empties it. A slow card write
+  therefore delays nothing and loses nothing, as long as it is shorter than 0.8 s.
+- **Timestamps.** A hardware timer counts microseconds from the board's 32 MHz crystal. When the
+  sensor's buffer reaches 32 sets it raises an interrupt, and the timer value at that instant is
+  captured. That pins one known sample to a precise time (an "anchor"), about 13 times a second.
+  Times of the samples in between are interpolated on the laptop, which also yields the sensor's
+  true sample rate. The sensor's own clock is only nominally 416 Hz.
+- **Anchors are only used when they are certain.** An interrupt that came before the previous read
+  of the buffer does not identify a sample, so that batch is stored without an anchor. Every batch
+  also stores the time its read started, as a second, coarser reference.
+- **Nothing is hidden.** Buffer overruns, card errors, sensor errors and clock problems are
+  counted and written into the file, so the laptop can tell good stretches from bad ones.
+
+Source files:
+
+| File | Role |
+|---|---|
+| `node_logger.ino` | Sketch entry point; hands over to `logger_app.cpp` |
+| `logger_app.cpp` | Modes, the logging loop, record writing |
+| `imu_lsm6ds3.cpp` | Motion sensor driver |
+| `timebase.cpp` | Microsecond clock on the crystal |
+| `storage.cpp` | Card and log files |
+| `usb_drive.cpp` | Card as a USB drive when docked |
+| `status_led.cpp` | LED patterns |
+| `log_format.h` | The file format, shared with the laptop test |
+| `config.h` | Settings |
+
+## Log file format (version 1)
+
+Defined in `firmware/node_logger/log_format.h`; decoded by `tools/decode_log.py`. Change both and
+this section together.
+
+A file is a sequence of records. All numbers are little-endian.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | Sync byte `0xA5` |
+| 1 | 1 | Record type |
+| 2 | 2 | Payload length `n` |
+| 4 | n | Payload |
+| 4+n | 2 | CRC-16/CCITT-FALSE over bytes 1 to 3+n |
+
+A reader that meets a bad sync byte or CRC scans forward to the next valid record, so damage costs
+only the records it touches.
+
+**Header (type 1)**, first record of every file, 46 bytes:
+
+| Field | Type | Meaning |
+|---|---|---|
+| magic | 4 bytes | `GRL1` |
+| formatVersion | u16 | 1 |
+| firmwareVersion | u16 | major × 256 + minor |
+| deviceId | u64 | The chip's factory identifier |
+| imuType | u8 | 1 = LSM6DS3TR-C |
+| reserved | u8 | |
+| odrHzX10 | u16 | Nominal sample rate × 10 |
+| accelRangeG, gyroRangeDps | u16, u16 | Full-scale ranges |
+| accelNanoGPerLsb | u32 | Scale of one accelerometer count, in billionths of a g |
+| gyroMicroDpsPerLsb | u32 | Scale of one gyroscope count, in millionths of a degree/s |
+| tickHz | u32 | Timestamp resolution: 1 000 000 |
+| watermarkSets | u16 | Buffer level that raises the sensor's interrupt |
+| fileIndex | u32 | The number in the file name |
+| resetReason | u32 | The processor's reset-reason register at start-up |
+
+**Motion batch (type 2)**, 26 bytes plus 12 per sample set:
+
+| Field | Type | Meaning |
+|---|---|---|
+| firstSetIndex | u32 | Number of sets read from the sensor before this batch, since power-on |
+| readUs | u64 | Clock just before the buffer level was read |
+| anchorUs | u64 | Clock when the buffer reached the watermark |
+| anchorIndex | u16 | Which set of this batch was the newest at `anchorUs` |
+| setCount | u16 | Sets in this record |
+| flags | u8 | bit 0: anchor fields are valid; bit 1: samples were lost before this batch |
+| reserved | u8 | |
+| sets | 12 × setCount | Per set: gyro x, y, z then accel x, y, z, each a signed 16-bit count |
+
+`firstSetIndex` counts sets whether or not they reached the card, so a jump in it says exactly how
+many sets are missing and timing stays intact across the hole. After bit 1 the count of lost
+samples is unknown and a new timing segment starts.
+
+**Health (type 3)**, every 10 s, 30 bytes: `timeUs` u64, `batteryMv` u16, `imuTempRaw` i16
+(256 counts per °C, zero at 25 °C), `fifoOverruns` u32, `storageErrors` u32, `droppedSets` u32,
+`imuBusErrors` u32, `flags` u8 (bit 0: clock is on the crystal), reserved u8.
+
+**Event (type 4)**, 14 bytes: `timeUs` u64, `code` u16, `arg` u32.
+
+| Code | Event | arg |
+|---|---|---|
+| 1 | Log start | 1 if the crystal started |
+| 2 | Sensor buffer overrun | Overruns so far |
+| 3 | Sensor buffer did not report a set boundary | The reported position |
+| 5 | Low battery, logging stopped | Millivolts |
+| 6 | USB attached, logging stopped | |
+| 7 | Crystal clock had stopped and was restarted | |
+| 8 | Sensor stopped answering | Bus errors so far |
+| 9 | Card recovered after errors | Sets dropped so far |
+
+## Decoding
+
+```bash
+python3 tools/decode_log.py LOG00001.GRL --csv run.csv
+```
+
+Prints the header, record counts, damage found, each timing segment with its measured sample rate,
+battery and temperature range, and every event. The CSV has one row per sample: segment, set
+index, time in microseconds, acceleration in g and rotation rate in degrees per second.
+
+Two lines of the summary are checks of the timing method itself:
+
+- **Anchor scatter** should be a few tens of microseconds at most. More means the interrupt is
+  being served late or the sensor's rate wanders.
+- **Read lag behind newest sample** should lie between about −300 µs and one sample period
+  (2400 µs). If it is shifted by a whole sample period, the anchor is attached to the wrong sample
+  and `anchorIndex` in the firmware is off by one.
+
+## Tests
+
+```bash
+python3 tools/test_decode_log.py
+```
+
+Compiles `tools/gen_test_log.cpp` together with the firmware's `log_format.h`, writes a synthetic
+log that includes a damaged record, stray bytes, a buffer overrun and a cut-off last record, and
+checks what the decoder makes of it: every value, and every sample time to within 10 µs. This
+covers the format and the decoder only, not the firmware's behaviour on a board.
+
+## Not yet confirmed on hardware
+
+Check these first if something misbehaves. Each is an assumption the code makes.
+
+| Assumption | Where | How to check |
+|---|---|---|
+| The sketch compiles with the real board package | everything | Compile it |
+| TIMER4 is not used by the board package or its libraries | `timebase.cpp` | Timestamps advance steadily; "anchor scatter" is small |
+| The sensor's interrupt fires exactly when the buffer holds 32 sets | `logger_app.cpp`, `anchorIndex` | "Read lag" line of the decoder, see above |
+| One long I2C read returns consecutive buffer words | `imu_lsm6ds3.cpp` | A node at rest shows a steady 1 g, not values jumping between axes |
+| Order of values in a set is gyro x, y, z then accel x, y, z | `imu_lsm6ds3.cpp`, decoder | At rest the accel columns show 1 g and the gyro columns near zero |
+| The sensor's power pin needs high drive strength | `imu_lsm6ds3.cpp` | Three red flashes mean the sensor is not answering |
+| The battery divider is 1 MΩ over 510 kΩ | `config.h` | Compare the self-check's battery value with a multimeter |
+| The LEDs light when their pin is low | `config.h` | The LED is dark most of the time while logging |
+| The card appears as a drive when docked | `usb_drive.cpp` | Plug in and look |
+| The 0.8 s sensor buffer is enough to ride out slow card writes | design | "overruns" stays 0 in the decoder summary, also in the cold |
+
+## Known limits
+
+- Cards must be FAT32, 32 GB or smaller.
+- No logging while on USB power.
+- No radio: no live view, no remote start, no automatic time alignment.
+- Battery life is not measured. The crystal oscillator and timer stay on to keep timestamps exact,
+  which costs more power than a sleep-optimised design would.
+- Up to 99 999 log files per card.
