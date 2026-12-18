@@ -46,6 +46,12 @@ uint32_t g_lastSyncMs = 0;
 uint32_t g_lastHealthMs = 0;
 uint32_t g_lastStorageRetryMs = 0;
 uint32_t g_lastImuRetryMs = 0;
+// What the LED reports: when samples were last stored, and whether the first ones have been
+// confirmed on the card.
+uint32_t g_lastStoredMs = 0;
+bool g_batchStored = false;
+bool g_startConfirmed = false;
+uint32_t g_confirmStartMs = 0;
 #if LOW_BATTERY_MV > 0
 uint8_t g_lowBatteryCount = 0;
 #endif
@@ -154,6 +160,7 @@ bool startImu() {
   imu::resetFifo();
   clearEdge();
   g_lastDrainUs = timebase::nowUs();
+  g_lastStoredMs = millis();  // gives a restarted sensor time to deliver before "no data" shows
   g_consecutiveImuFailures = 0;
   g_pendingDiscontinuity = true;
   return true;
@@ -230,7 +237,12 @@ void serviceImu(bool edge, uint32_t edgeRaw) {
     }
 
     const size_t length = grl::encodeBatch(g_record, sizeof(g_record), info, g_sets, sets);
-    if (!writeRecord(g_record, length)) g_droppedSets += sets;
+    if (writeRecord(g_record, length)) {
+      g_lastStoredMs = millis();
+      g_batchStored = true;
+    } else {
+      g_droppedSets += sets;
+    }
     // The index counts sets read from the sensor, stored or not, so a gap in the file shows
     // exactly how many are missing.
     g_setIndex += sets;
@@ -345,7 +357,12 @@ void periodicLogging() {
 
   if (g_storageOk && nowMs - g_lastSyncMs >= STORAGE_SYNC_MS) {
     g_lastSyncMs = nowMs;
-    if (!storage::sync()) storageFailed();
+    if (!storage::sync()) {
+      storageFailed();
+    } else if (g_batchStored && !g_startConfirmed) {
+      g_startConfirmed = true;
+      g_confirmStartMs = nowMs;
+    }
   }
 
   if (!g_storageOk && nowMs - g_lastStorageRetryMs >= STORAGE_RETRY_MS) {
@@ -382,6 +399,14 @@ void periodicLogging() {
     led::set(led::kErrorCard);
   } else if (!g_imuOk) {
     led::set(led::kErrorImu);
+  } else if (nowMs - g_lastStoredMs > LED_STALL_MS) {
+    led::set(led::kErrorNoData);
+  } else if (!g_startConfirmed) {
+    // Samples are flowing but none is confirmed on the card yet: stay dark until the first
+    // flush succeeds, so green always means data that survives a power cut.
+    led::set(led::kOff);
+  } else if (nowMs - g_confirmStartMs < LED_START_CONFIRM_MS) {
+    led::set(led::kStartConfirmed);
   } else {
     led::set(led::kLogging);
   }

@@ -70,7 +70,7 @@ The node has no buttons. Its mode depends on USB power when it starts.
 Plugging or unplugging USB restarts the node into the other mode. A USB charger without a computer
 also counts as USB power, so a node does not log while charging.
 
-- **Start recording:** switch the node on with nothing plugged in.
+- **Start recording:** switch the node on with nothing plugged in, and wait for the steady green.
 - **Stop recording:** switch it off or plug it in. At most the last 2 seconds are lost on a
   power cut.
 - **Copy files:** plug into a computer, copy the `.GRL` files, delete them from the card if you
@@ -79,14 +79,23 @@ also counts as USB power, so a node does not log while charging.
 
 ### LED
 
+After switching on, the LED stays dark for about 2 seconds, then shows **steady green for
+2 seconds**: the first samples are on the card and would survive a power cut. This is the moment
+to check a node before it goes under clothing. After that:
+
 | Pattern (repeats every 2 s) | Meaning |
 |---|---|
-| One short green flash | Logging |
-| Blue, 1 s on, 1 s off | Docked, card available as a drive |
+| One short green flash | Recording: samples were stored within the last second |
+| One red flash | Card and sensor answer, but no samples are arriving |
 | Two red flashes | Card problem: missing, not FAT32, wiring, or a failed write |
 | Three red flashes | Motion sensor not answering |
+| Blue, 1 s on, 1 s off | Docked, card available as a drive |
 
-In logging mode the node keeps trying to recover from both errors every 5 seconds.
+- The green flash stops within a second if samples stop being stored, whatever the cause.
+- In logging mode the node retries a failed card or sensor every 5 seconds. It does not yet restart
+  a sensor that answers but delivers no samples.
+- The flash is 30 ms long to save battery. If it is hard to see in sunlight, raise
+  `LED_LOGGING_FLASH_MS` in `config.h`.
 
 ### Self-check over USB
 
@@ -118,6 +127,7 @@ All in `firmware/node_logger/config.h`:
 | `SD_SPI_MHZ` | 8 | Card bus speed; lower it if long wires cause card errors |
 | `IMU_WATERMARK_SETS` | 32 | Samples the sensor collects before waking the processor (77 ms) |
 | `STORAGE_SYNC_MS` | 2000 | How much data a power cut can cost |
+| `LED_LOGGING_FLASH_MS` | 30 | Length of the green recording flash |
 | `LOW_BATTERY_MV` | 0 (off) | Stop logging below this voltage. Enable only after checking the battery reading against a multimeter |
 
 Sample rate and ranges are fixed in `imu_lsm6ds3.cpp`: 416 Hz, ±16 g, ±2000 degrees/s.

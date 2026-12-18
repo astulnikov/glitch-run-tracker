@@ -7,10 +7,12 @@ namespace led {
 
 enum Mode : uint8_t {
   kOff,
-  kLogging,    // one short green flash: sampling and writing
-  kDocked,     // blue, one second on and one off: on USB, card offered as a drive
-  kErrorCard,  // two red flashes: no card, card not FAT32, or a write failed
-  kErrorImu,   // three red flashes: the motion sensor does not answer
+  kStartConfirmed,  // steady green: the first samples are safely on the card
+  kLogging,         // one short green flash: samples were stored within the last second
+  kDocked,          // blue, one second on and one off: on USB, card offered as a drive
+  kErrorNoData,     // one red flash: card and sensor answer, but no samples are arriving
+  kErrorCard,       // two red flashes: no card, card not FAT32, or a write failed
+  kErrorImu,        // three red flashes: the motion sensor does not answer
 };
 
 void begin();

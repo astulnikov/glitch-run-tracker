@@ -34,8 +34,11 @@ void set(Mode mode) { g_mode = mode; }
 void update() {
   const uint32_t phaseMs = millis() % 2000;
   switch (g_mode) {
+    case kStartConfirmed:
+      show(false, true, false);
+      break;
     case kLogging:
-      show(false, phaseMs < 30, false);
+      show(false, phaseMs < LED_LOGGING_FLASH_MS, false);
       break;
     case kDocked:
       show(false, false, phaseMs < 1000);
@@ -45,6 +48,9 @@ void update() {
       break;
     case kErrorImu:
       show(inFlash(phaseMs, 3), false, false);
+      break;
+    case kErrorNoData:
+      show(inFlash(phaseMs, 1), false, false);
       break;
     case kOff:
     default:
