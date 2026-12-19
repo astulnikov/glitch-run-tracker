@@ -118,18 +118,20 @@ To format with the node, which also works for a card sealed inside it:
 3. Type `ERASE` and press Enter. Anything else cancels, as does waiting 30 seconds.
 
 Everything on the card is erased. The node then writes `NODE.TXT` and offers the card to the
-computer again.
+computer again. If the drive does not reappear by itself, unplug the node and plug it in again;
+in the one test so far the Mac did not remount it until asked.
 
 Why it matters: when a FAT32 card is attached, macOS reads its whole allocation table before the
 drive is usable, and gives up after 20 seconds. Through the node that read runs at roughly
 0.4 MB/s. The 8 GB card tested had 4 KB clusters and a 7.5 MB table: mounting took 18.7 seconds,
 which leaves almost no margin. The node's formatter uses the SD standard layout, 32 KB clusters on
-cards from 1 to 32 GB, which makes the table 8 times smaller on a card of that size.
+cards from 1 to 32 GB, which makes the table 8 times smaller on a card of that size. After
+formatting the same card with the node, mounting took 3.1 seconds.
 
 If a card does not appear, or appears and vanishes after 20 seconds, this is the cause.
 
-> The format prompt and its cancel paths have been tested on a node. The format itself has not
-> been run yet.
+Larger cards have larger tables at the same cluster size: expect roughly four times that on a
+32 GB card (calculated, not measured).
 
 ### Aligning nodes in time
 

@@ -350,7 +350,8 @@ void formatCard() {
   g_cardSectors = storage::card().card()->sectorCount();
   usbdrive::bringOnline();
   led::set(led::kDocked);
-  Serial.println("Done. The card is empty and should appear on the computer again.");
+  Serial.println("Done. The card is empty. If it does not appear on the computer by itself,");
+  Serial.println("unplug the node and plug it in again.");
 }
 
 // The docked serial console: F starts a card format, which must be confirmed by typing ERASE;
