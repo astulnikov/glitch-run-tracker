@@ -131,8 +131,10 @@ formatting the same card with the node, mounting took 3.1 seconds.
 
 If a card does not appear, or appears and vanishes after 20 seconds, this is the cause.
 
-Larger cards have larger tables at the same cluster size: expect roughly four times that on a
-32 GB card (calculated, not measured).
+Larger cards have larger tables at the same cluster size. A 32 GB card as bought (16 KB clusters,
+a table of about 7.6 MB) took 19.0 seconds to mount through a second node: it mounted, with one
+second to spare. Formatted with the node it would have 32 KB clusters and half that table, so
+about 10 seconds (calculated, not measured). Cards of 8 GB or less leave much more margin.
 
 ### Aligning nodes in time
 
@@ -383,6 +385,12 @@ Two things the recording showed that were not expected:
 A constant offset of a whole number of samples between anchor and sample cannot be ruled out from
 one node's data. It would be the same on every node running this firmware, so it does not affect
 aligning nodes with each other.
+
+### Second node
+
+A second node, built with the 100 µF capacitor across the card's supply, was flashed and checked
+on USB (19 December 2026): crystal clock started, 32 GB card found, sensor reads 1.0 g at rest,
+card usable as a drive with no card errors. It has not recorded on battery yet.
 
 ### Second test: controlled movements, stopped by switching off
 
