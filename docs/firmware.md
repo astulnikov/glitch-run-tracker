@@ -140,8 +140,8 @@ If a card does not appear, or appears and vanishes after 20 seconds, this is the
 
 One other cause was found and fixed: on a cold plug-in the node could show up as a serial port
 only, with no drive at all. The computer had read the node's list of USB functions before the
-drive was added to it. The node now always re-announces itself after adding the drive. The fix
-was seen to work after a firmware upload; a cold plug-in with the fix has not been tried yet.
+drive was added to it. The node now always re-announces itself after adding the drive. With the
+fix, the drive appeared on a cold plug-in and after a firmware upload.
 
 Larger cards have larger tables at the same cluster size. A 32 GB card as bought (16 KB clusters,
 a table of about 7.6 MB) took 19.0 seconds to mount through a second node: it mounted, with one
