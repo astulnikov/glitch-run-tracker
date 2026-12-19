@@ -160,3 +160,46 @@ def rotation_between(pairs):
     for _ in range(500):
         q = qnorm(tuple(sum(n[i][j] * q[j] for j in range(4)) for i in range(4)))
     return q
+
+
+GRAVITY_M_S2 = 9.80665
+# Movement slower than this is dropped: double integration turns any small error into a drift
+# that grows with the square of time, and slow true movement cannot be told apart from it.
+MOVEMENT_CUTOFF_HZ = 0.4
+
+
+def _high_pass(values, times, cutoff_hz):
+    """First-order high-pass run forwards and then backwards, so nothing is delayed."""
+    rc = 1.0 / (2 * math.pi * cutoff_hz)
+
+    def one_way(seq, ts):
+        out = [0.0] * len(seq)
+        for k in range(1, len(seq)):
+            dt = abs(ts[k] - ts[k - 1])
+            alpha = rc / (rc + dt)
+            out[k] = alpha * (out[k - 1] + seq[k] - seq[k - 1])
+        return out
+
+    forward = one_way(values, times)
+    return one_way(forward[::-1], times[::-1])[::-1]
+
+
+def approximate_positions(times, quaternions, accelerations, cutoff_hz=MOVEMENT_CUTOFF_HZ):
+    """Rough displacement in metres at each sample, in world axes, from acceleration integrated
+    twice. Only movement faster than `cutoff_hz` is kept: shakes and swings, not travel."""
+    world = []
+    for q, a in zip(quaternions, accelerations):
+        x, y, z = qrotate(q, a)
+        world.append((x * GRAVITY_M_S2, y * GRAVITY_M_S2, (z - 1.0) * GRAVITY_M_S2))
+    positions = [[0.0] * len(times) for _ in range(3)]
+    for axis in range(3):
+        acc = [w[axis] for w in world]
+        velocity = [0.0] * len(times)
+        for k in range(1, len(times)):
+            velocity[k] = velocity[k - 1] + 0.5 * (acc[k] + acc[k - 1]) * (times[k] - times[k - 1])
+        velocity = _high_pass(velocity, times, cutoff_hz)
+        position = [0.0] * len(times)
+        for k in range(1, len(times)):
+            position[k] = position[k - 1] + 0.5 * (velocity[k] + velocity[k - 1]) * (times[k] - times[k - 1])
+        positions[axis] = _high_pass(position, times, cutoff_hz)
+    return list(zip(*positions))

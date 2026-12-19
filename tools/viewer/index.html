@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Two nodes in 3D</title>
-<meta name="claude:search" content="A 3D replay of two motion-sensor nodes on one shared timeline. Press play or drag the timeline to watch both nodes turn, and drag the scene to look from another side. Two blocks on a grid, above a chart of rotation speed and of how far apart the two orientations are. Also known as an IMU orientation viewer or sensor fusion playback.">
+<meta name="claude:search" content="A 3D replay of two motion-sensor nodes on one shared timeline. Press play or drag the timeline to watch both nodes turn and move, with a short trail behind each, and drag the scene to look from another side. Two blocks on a grid, above a chart of rotation speed and of how far apart the two orientations are. Also known as an IMU orientation viewer or sensor fusion playback.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -34,6 +34,8 @@ button#play{background:var(--cobalt);color:#fff;border-color:var(--cobalt);min-w
 button:focus-visible,select:focus-visible,input:focus-visible,svg:focus-visible{outline:3px solid var(--n2);outline-offset:2px}
 #scrub{flex:1 1 220px;accent-color:var(--cobalt);height:44px}
 label{font-size:14px;color:var(--muted)}
+.check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:16px;color:var(--ink)}
+.check input{width:20px;height:20px;accent-color:var(--cobalt)}
 #chart{display:block;width:100%;height:260px;margin-top:12px;cursor:pointer}
 #chart text{font:13px Inter,sans-serif;fill:var(--muted)}
 .key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--muted);margin-top:6px}
@@ -49,7 +51,7 @@ label{font-size:14px;color:var(--muted)}
 </head>
 <body>
 <header class="band"><div class="wrap">
-<h1 id="title">Held together, the two nodes turn as one</h1>
+<h1 id="title">Held together, the two nodes turn and move as one</h1>
 <p id="lede">Two sensor nodes recorded on their own clocks, put on one timeline afterwards. Press play: in the shaded stretch they were held together, and they move identically.</p>
 </div></header>
 
@@ -61,6 +63,7 @@ label{font-size:14px;color:var(--muted)}
 <input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Position in the recording">
 <label for="speed">Speed</label>
 <select id="speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+<label class="check" for="moving"><input id="moving" type="checkbox" checked>Show movement</label>
 </div>
 
 <svg id="chart" role="img" aria-label="Rotation speed of both nodes and the angle between their orientations over time" tabindex="0"></svg>
@@ -71,12 +74,14 @@ label{font-size:14px;color:var(--muted)}
 <div class="notes">
 <div>
 <h2>What you are seeing</h2>
+<p id="movefit" hidden></p>
 <p>Each block is one node, drawn in its own axes: red is x, green is y, blue is z. Its orientation comes from its gyroscope, with tilt pulled back to gravity whenever it is not being shaken hard.</p>
 <p>Node 2 sat at a different angle in the bundle. While the two were held together their gyroscopes saw the same rotation in different axes; the rotation that best matches them is applied to node 2, and its heading is matched to node 1's in the middle of that stretch. So identical movement shows as identical blocks.</p>
 </div>
 <div>
 <h2>What to keep in mind</h2>
 <p>There is no compass, so heading (turning about the vertical) slowly drifts apart once the nodes are separate. Tilt does not drift.</p>
+<p>Movement is approximate. It comes from acceleration integrated twice, which drifts within seconds, so only movement faster than about 2.5 seconds is kept: shakes and swings, not carrying the nodes across a room. The nodes are drawn about ten times their real size; movement is to scale, with a one-second trail.</p>
 <p>The timeline comes from matching the shared movement, not from a shared clock. Clock drift could not be measured in a recording this short, so it is taken as zero.</p>
 <p>Drag the scene to look from another side. Click the chart to jump to a moment.</p>
 </div>
@@ -128,6 +133,19 @@ function start(data) {
     else if (!data.shared.some(s => t >= s[0] && t <= s[1])) outside.push(d);
   });
   const mean = a => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+  {
+    let size = 0, gap = 0, count = 0;
+    const a = nodes[0].pos, b = nodes[1].pos;
+    for (let f = Math.ceil(together[0] * fps); f <= Math.floor(together[1] * fps) && f < N; f++) {
+      for (let i = 0; i < 3; i++) { size += a[f * 3 + i] ** 2; gap += (a[f * 3 + i] - b[f * 3 + i]) ** 2; }
+      count++;
+    }
+    if (count) {
+      const el = $('movefit');
+      el.textContent = 'While held together the nodes moved about ' + Math.round(Math.sqrt(size / count) * 100) + ' cm, and their two estimates of that movement differ by about ' + (Math.sqrt(gap / count) * 100).toFixed(0) + ' cm.';
+      el.hidden = false;
+    }
+  }
   const figs = [
     [mean(inside).toFixed(1) + '°', 'apart on average while held together'],
     [mean(outside).toFixed(0) + '°', 'apart on average when moved separately'],
@@ -161,12 +179,22 @@ function start(data) {
   world.rotation.x = -Math.PI / 2;
   scene.add(world);
 
-  const bodies = [], tags = [];
+  const bodies = [], tags = [], trails = [];
+  // Scene units per metre of movement: one unit is 10 cm, while a node is drawn about 2 units wide.
+  const SCALE = 10, TRAIL = fps;
+  const moving = $('moving');
   const colours = ['--n1', '--n2'];
   nodes.forEach((node, i) => {
     const holder = new THREE.Group();
-    holder.position.set(i === 0 ? -1.9 : 1.9, 0, 0.3);
+    const base = new THREE.Vector3(i === 0 ? -1.9 : 1.9, 0, 0.3);
+    holder.position.copy(base);
     world.add(holder);
+    const trailGeometry = new THREE.BufferGeometry();
+    trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 3), 3));
+    const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: new THREE.Color(css(colours[i])) }));
+    trail.frustumCulled = false;
+    world.add(trail);
+    trails.push({ trail, base });
     const body = new THREE.Group();
     holder.add(body);
     const board = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.75, 0.32), new THREE.MeshStandardMaterial({ color: new THREE.Color(css(colours[i])), roughness: 0.55 }));
@@ -264,6 +292,7 @@ function start(data) {
   });
   scrub.addEventListener('input', () => { frame = Number(scrub.value); draw(); });
   $('speed').addEventListener('change', e => { speed = Number(e.target.value); });
+  moving.addEventListener('change', () => draw());
   $('play').addEventListener('click', () => {
     playing = !playing;
     if (playing && frame >= N - 1) frame = 0;
@@ -284,8 +313,18 @@ function start(data) {
   function draw() {
     const f = Math.round(frame);
     nodes.forEach((node, i) => {
-      const q = node.q;
+      const q = node.q, p = node.pos, { trail, base } = trails[i];
       bodies[i].quaternion.set(q[f * 4 + 1], q[f * 4 + 2], q[f * 4 + 3], q[f * 4]);
+      const holder = tags[i].holder;
+      trail.visible = moving.checked;
+      if (!moving.checked) { holder.position.copy(base); return; }
+      holder.position.set(base.x + p[f * 3] * SCALE, base.y + p[f * 3 + 1] * SCALE, base.z + p[f * 3 + 2] * SCALE);
+      const at = trail.geometry.attributes.position;
+      for (let k = 0; k < TRAIL; k++) {
+        const g = Math.max(0, f - TRAIL + 1 + k);
+        at.setXYZ(k, base.x + p[g * 3] * SCALE, base.y + p[g * 3 + 1] * SCALE, base.z + p[g * 3 + 2] * SCALE);
+      }
+      at.needsUpdate = true;
     });
     placeCamera();
     renderer.render(scene, camera);

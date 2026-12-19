@@ -87,7 +87,8 @@ def main(argv=None):
         times = [align_logs.to_reference_time(alignment, t) for t, _ in track]
         gyro = [s[1] for s in samples]
         tracks.append({"node": node, "times": times, "q": [q for _, q in track], "gyro": gyro,
-                       "bias": bias, "bias_from": source})
+                       "bias": bias, "bias_from": source, "acc": [s[2] for s in samples],
+                       "heading": (1.0, 0.0, 0.0, 0.0)})
 
     # The stretch the nodes were held together, from the first match.
     start = alignments[1]["start"]
@@ -121,6 +122,8 @@ def main(argv=None):
         q_ref = reference["q"][nearest(reference["times"], middle)]
         q_mid = q_in_ref_axes[nearest(track["times"], middle)]
         heading = orient.yaw_only(orient.qmul(q_ref, orient.qconj(q_mid)))
+        track["raw_q"] = track["q"]
+        track["heading"] = heading
         track["q"] = [orient.qmul(heading, q) for q in q_in_ref_axes]
         mounting.append({"rotation": r, "fit_deg": fit_deg})
         print("%s: mounting relative to the reference found; gyroscopes agree to %.1f deg while held together" %
@@ -129,13 +132,20 @@ def main(argv=None):
     first = max(track["times"][0] for track in tracks)
     last = min(track["times"][-1] for track in tracks)
     frames = int((last - first) * FRAME_HZ)
+    # Approximate movement, in the reference's world (headings matched as for orientation).
+    for track in tracks:
+        raw = track.get("raw_q", track["q"])
+        world_q = [orient.qmul(track["heading"], q) for q in raw]
+        track["pos"] = orient.approximate_positions(track["times"], world_q, track["acc"])
+
     out_nodes = []
     for index, track in enumerate(tracks):
-        q_out, rot_out = [], []
+        q_out, rot_out, p_out = [], [], []
         for f in range(frames):
             t = first + f / FRAME_HZ
             k = nearest(track["times"], t)
             q_out.extend(round(c, 4) for c in track["q"][k])
+            p_out.extend(round(c, 4) for c in track["pos"][k])
             lo = nearest(track["times"], t - 0.5 / FRAME_HZ)
             hi = max(lo + 1, nearest(track["times"], t + 0.5 / FRAME_HZ))
             part = track["gyro"][lo:hi]
@@ -147,7 +157,7 @@ def main(argv=None):
             "offset_s": round(alignments[index]["offset_s"], 4),
             "drift_ppm": round(alignments[index]["drift"] * 1e6, 1),
             "fit_deg": None if index == 0 else round(mounting[index]["fit_deg"], 1),
-            "q": q_out, "rot": rot_out,
+            "q": q_out, "rot": rot_out, "pos": p_out,
         })
     differences = []
     for f in range(frames):
@@ -185,6 +195,14 @@ def main(argv=None):
     outside = [d for f, d in enumerate(differences) if not any(a - first <= f / FRAME_HZ <= b - first for a, b in shared)]
     if inside:
         print("orientations differ by %.1f deg on average while held together" % (sum(inside) / len(inside)))
+    # Nodes held together must also move together: compare their approximate movement there.
+    frames_in = [f for f in range(frames) if together[0] - first <= f / FRAME_HZ <= together[1] - first]
+    if frames_in:
+        p0, p1 = out_nodes[0]["pos"], out_nodes[1]["pos"]
+        size = math.sqrt(sum(p0[f * 3 + i] ** 2 for f in frames_in for i in range(3)) / len(frames_in))
+        gap = math.sqrt(sum((p0[f * 3 + i] - p1[f * 3 + i]) ** 2 for f in frames_in for i in range(3)) / len(frames_in))
+        print("movement while held together: %.1f cm typical, nodes differ by %.1f cm typical" %
+              (size * 100, gap * 100))
     if outside:
         print("and by %.1f deg on average otherwise" % (sum(outside) / len(outside)))
     print("wrote %d frames to %s" % (frames, args.out))
