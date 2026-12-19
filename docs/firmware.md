@@ -181,11 +181,15 @@ node with an added column of common time.
   loose in a box do not.
 - **Irregular movement matches best.** A steady rhythm looks the same one beat later.
 - **Timing of the shared movement.** By default the tool searches the first 300 seconds after
-  each node's switch-on, and the last 300 seconds of the reference recording. Use `--window` to
-  change that. The other nodes must still be recording at the second shared movement.
+  each node's switch-on, and the last 300 seconds of the reference recording, but never more than
+  40 % of the reference recording, so short tests work too. Use `--window` to change that. The
+  other nodes must still be recording at the second shared movement.
 - **Score.** Near 1 means the nodes moved as one; unrelated movement scores below 0.2. Below 0.5
-  the tool prints a warning and exits with status 1. A drift above 300 parts per million is
-  flagged as a wrong match, since two crystal clocks cannot differ by that much.
+  the tool prints a warning and exits with status 1.
+- **Drift needs time.** Each match can be off by a few milliseconds, so drift is only known well
+  when the two shared movements are minutes apart: the tool prints how well. A drift above
+  100 parts per million is more than two crystal clocks differ; the tool then warns, takes drift
+  as zero and keeps the offset from the first match.
 - **Without a second shared movement** the offset is still found, and drift is taken as zero.
 
 How well this works is known only in part:
@@ -195,10 +199,14 @@ How well this works is known only in part:
 | Three simulated nodes, each with its own switch-on time, clock error, sample rate and orientation | Offset right to under 0.1 ms, drift to about 1 part per million |
 | A real recording against a copy of itself with a shifted, drifting clock, another sample rate, turned axes and added noise | Right to 0.1 to 0.4 ms at the matched moments; scores 0.98 to 1.00 |
 | Two unrelated real recordings | Scores 0.18: correctly flagged |
-| Two real nodes moved together | **Not tested.** Needs a second node |
+| Two real nodes moved together, 50-second test (19 December 2026) | Shared movement found clearly: score 0.99, against 0.1 to 0.3 where the nodes moved apart. Offset consistent to about 1 ms over the 12 seconds of shared movement; pieces of 4 seconds scatter by 3 to 5 ms. Drift not measurable in so short a test |
 
-The second test uses real hand movement, but both "nodes" see exactly the same movement. Two real
-nodes in a bundle will differ a little, by an amount nobody has measured yet.
+Two real nodes held together agree less closely than a node and its own replayed copy: their
+movement correlates at 0.93 to 0.96 rather than 0.99 or more, so a single match is good to a few
+milliseconds rather than a fraction of one. That is within the target for body reconstruction.
+
+What is still open: drift over a real session, with shared movements minutes apart, and a check
+against something independent of the matching, such as a sharp tap on both nodes mid-recording.
 
 ## Settings
 

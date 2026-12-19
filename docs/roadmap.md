@@ -18,7 +18,7 @@ sample rate.
 
 - [ ] Build two more nodes. (One more built and checked on USB.)
 - [x] Write the tool that finds the shared shakes and puts all nodes on one timeline
-      (`tools/align_logs.py`; tested on simulated nodes only).
+      (`tools/align_logs.py`; two real nodes aligned to a few milliseconds in a short test).
 - [ ] Check alignment by tapping all three nodes together mid-recording: the taps should line up
       to within a sample or two.
 

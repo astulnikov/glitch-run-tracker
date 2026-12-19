@@ -14,7 +14,7 @@ This repository holds the node hardware design, the node firmware and the laptop
 | Node hardware, step 1 (ready-made modules, hand-wired) | Parts list and wiring defined; no node built yet |
 | Node firmware, step 1 (stand-alone logger) | Runs on one wired node. A first 70 s recording on battery decoded with no gaps or errors |
 | Log file format and laptop decoder | Written; a round-trip test passes on a laptop |
-| Time alignment across nodes | Tool written; works on simulated nodes and on real movement replayed as a second node. **Not tested with two real nodes** |
+| Time alignment across nodes | Tool written. Two real nodes aligned to within a few milliseconds in a 50-second test; drift over a long session not yet tested |
 | Body reconstruction, animation | Not started |
 
 What has been measured on hardware so far, and what is still open, is in

@@ -42,8 +42,15 @@ DETAIL_S = 0.5
 # The score is taken over the stretch of this many seconds in which the nodes agree most, so
 # that minutes of separate movement around a short shared shake do not count against it.
 EVENT_S = 5.0
-# Two crystal clocks cannot differ by more than this. A larger figure means a wrong match.
-MAX_DRIFT = 300e-6
+# Two crystal clocks cannot differ by more than this. A larger figure means a wrong match, or
+# matches too close together for their small errors to cancel.
+MAX_DRIFT = 100e-6
+# How far one match can be off. Two real nodes held together and moved by hand matched to within
+# about this in pieces of a few seconds; synthetic data does far better.
+MATCH_ERROR_S = 0.003
+# The search windows never cover more than this share of the reference recording, so a short
+# test recording still has separate start and end windows.
+WINDOW_SHARE = 0.4
 
 
 class AlignError(Exception):
@@ -284,6 +291,7 @@ def match_event(ref, node, ref_window, node_window, delta_low, delta_high):
 
 def align_pair(ref, node, window_s):
     """Clock offset and drift of `node` against `ref`, from the shared movement at both ends."""
+    window_s = min(window_s, WINDOW_SHARE * (ref.end_s - ref.start_s))
     start_ref = (ref.start_s, min(ref.end_s, ref.start_s + window_s))
     start_node = (node.start_s, min(node.end_s, node.start_s + window_s))
     # The nodes were switched on at unknown moments, so at the start every difference that
@@ -295,13 +303,13 @@ def align_pair(ref, node, window_s):
     end_ref = (max(ref.start_s, ref.end_s - window_s), ref.end_s)
     if end_ref[0] > start_ref[0] + 1.0:
         # By the end the clocks can only have drifted apart a little from the first match.
-        margin = 2.0 + 300e-6 * (ref.end_s - ref.start_s)
+        margin = 2.0 + 3 * MAX_DRIFT * (ref.end_s - ref.start_s)
         prior = start["delta_s"]
         end_node = (max(node.start_s, end_ref[0] - prior - margin), min(node.end_s, end_ref[1] - prior + margin))
         if end_node[1] - end_node[0] > 1.0:
             end = match_event(ref, node, end_ref, end_node, prior - margin, prior + margin)
 
-    result = {"start": start, "end": end, "warnings": []}
+    result = {"start": start, "end": end, "warnings": [], "window_s": window_s}
     if start["score"] < MIN_SCORE:
         result["warnings"].append("weak match at the start (score %.2f): were the nodes moved together "
                                   "within the first %d s?" % (start["score"], window_s))
@@ -309,11 +317,16 @@ def align_pair(ref, node, window_s):
     if usable_end and end["score"] < MIN_SCORE:
         result["warnings"].append("weak match at the end (score %.2f)" % end["score"])
     if usable_end:
-        drift = (end["delta_s"] - start["delta_s"]) / (end["node_time_s"] - start["node_time_s"])
-        result["apart_s"] = end["node_time_s"] - start["node_time_s"]
+        apart = end["node_time_s"] - start["node_time_s"]
+        drift = (end["delta_s"] - start["delta_s"]) / apart
+        result["apart_s"] = apart
+        result["drift_uncertainty"] = 2 * MATCH_ERROR_S / apart
         if abs(drift) > MAX_DRIFT:
-            result["warnings"].append("clock drift of %+.0f ppm is not possible for these clocks: "
-                                      "at least one of the two matches is wrong" % (drift * 1e6))
+            result["warnings"].append(
+                "clock drift of %+.0f ppm is more than these clocks can differ: the matches are too "
+                "close together, or one is wrong. Drift taken as zero; the offset comes from the "
+                "first match" % (drift * 1e6))
+            drift = 0.0
     else:
         drift = 0.0
         result["warnings"].append("no second shared movement found far enough from the first: "
@@ -386,8 +399,9 @@ def main(argv=None):
         if end is not None:
             print("  end match:   score %.2f at %.1f s" % (end["score"], end["node_time_s"]))
         if "apart_s" in alignment:
-            # Each match is good to a fraction of a millisecond; drift is that over the distance.
-            print("  matches are %.0f s apart" % alignment["apart_s"])
+            # A few milliseconds of error in each match, spread over the time between them.
+            print("  matches are %.0f s apart: drift is known to about +-%.0f ppm" %
+                  (alignment["apart_s"], alignment["drift_uncertainty"] * 1e6))
         for warning in alignment["warnings"]:
             weak = True
             print("  WARNING: %s" % warning)
