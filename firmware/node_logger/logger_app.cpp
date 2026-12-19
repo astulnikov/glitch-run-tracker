@@ -329,7 +329,8 @@ void printReport() {
   Serial.print("battery:    ");
   Serial.print(readBatteryMv());
   Serial.println(" mV (unconfirmed divider, see config.h)");
-  Serial.println("keys:       F = erase and format the card (asks first); any other key = this report");
+  Serial.println("keys:       L = LED test; F = erase and format the card (asks first);");
+  Serial.println("            any other key = this report");
 }
 
 // Erases the card on request from the serial console.
@@ -371,6 +372,12 @@ void handleConsole() {
   while (Serial.available() > 0) {
     const char c = static_cast<char>(Serial.read());
     if (!g_confirmingFormat) {
+      if (c == 'L' || c == 'l') {
+        Serial.println();
+        Serial.println("LED test: each colour stays on for 3 seconds.");
+        led::steadyTest(Serial, 3000);
+        continue;
+      }
       if (c == 'F' || c == 'f') {
         g_confirmingFormat = true;
         g_confirmLength = 0;

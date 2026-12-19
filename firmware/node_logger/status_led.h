@@ -22,6 +22,10 @@ void begin();
 // three times LED_LAMP_TEST_MS.
 void lampTest();
 
+// Each colour on its own for `holdMs`, then all three together, telling `out` what should be lit
+// and the level each LED pin actually reads. For checking LEDs on the USB console; blocks.
+void steadyTest(Print& out, uint32_t holdMs);
+
 void set(Mode mode);
 
 // Call often from the main loop; it never blocks.

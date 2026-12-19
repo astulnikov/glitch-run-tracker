@@ -114,6 +114,9 @@ values together should amount to about 1 g for a node at rest), how many reads, 
 the computer has caused on the card, and the battery voltage. `F` starts a card format instead,
 see below.
 
+Press `L` for an LED test: red, green, blue and then all three stay on for 3 seconds each. The
+console also says which pins read as driven, so a pin shorted to something shows up there.
+
 ### Formatting cards
 
 Format cards with the node itself, or with the SD Association's "SD Memory Card Formatter". Do not

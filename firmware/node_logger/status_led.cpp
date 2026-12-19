@@ -39,6 +39,30 @@ void lampTest() {
   show(false, false, false);
 }
 
+void steadyTest(Print& out, uint32_t holdMs) {
+  struct Step { const char* name; bool red, green, blue; };
+  static const Step kSteps[] = {
+      {"red", true, false, false},   {"green", false, true, false},
+      {"blue", false, false, true},  {"all three (white)", true, true, true},
+  };
+  for (const Step& step : kSteps) {
+    show(step.red, step.green, step.blue);
+    delay(5);
+    // A pin that does not read the level it is driven to is shorted to something.
+    out.print("now: ");
+    out.print(step.name);
+    out.print("   pins read red ");
+    out.print(digitalRead(LED_RED) == LED_ON ? "on" : "off");
+    out.print(", green ");
+    out.print(digitalRead(LED_GREEN) == LED_ON ? "on" : "off");
+    out.print(", blue ");
+    out.println(digitalRead(LED_BLUE) == LED_ON ? "on" : "off");
+    delay(holdMs);
+  }
+  show(false, false, false);
+  out.println("LED test done.");
+}
+
 void set(Mode mode) { g_mode = mode; }
 
 void update() {
