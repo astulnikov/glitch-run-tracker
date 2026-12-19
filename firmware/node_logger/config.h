@@ -12,6 +12,11 @@
 #define SD_CS_PIN 7
 // Hand-soldered wires are happier below the card's maximum speed.
 #define SD_SPI_MHZ 8
+// Bus speed while the card is offered to a computer as a USB drive. Copy speed matters there:
+// a computer gives up on a drive that takes too long to read.
+#ifndef SD_SPI_MHZ_DOCKED
+#define SD_SPI_MHZ_DOCKED 16
+#endif
 
 // The motion sensor on the XIAO nRF52840 Sense sits on the board's second I2C bus (Wire1).
 // Its power and interrupt pins come from the board definition (PIN_LSM6DS3TR_C_POWER,

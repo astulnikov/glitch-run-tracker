@@ -4,29 +4,72 @@
 #include <nrf.h>
 
 #include "storage.h"
+#include "timebase.h"
 
 // Follows the msc_sdfat example of the Adafruit TinyUSB library that ships with the board
 // package, adapted to the SdFat 2 card interface (readSectors / writeSectors / syncDevice).
 namespace {
 
 Adafruit_USBD_MSC g_msc;
+volatile usbdrive::Stats g_stats = {};
+
+void noteError(uint32_t lba) {
+  g_stats.lastErrorCode = storage::card().card()->errorCode();
+  g_stats.lastErrorData = storage::card().card()->errorData();
+  g_stats.lastErrorLba = lba;
+}
 
 int32_t readCallback(uint32_t lba, void* buffer, uint32_t bufferSize) {
-  return storage::card().card()->readSectors(lba, static_cast<uint8_t*>(buffer), bufferSize / 512)
-             ? static_cast<int32_t>(bufferSize)
-             : -1;
+  ++g_stats.reads;
+  const uint32_t startedAt = timebase::captureFromIsr();
+  const bool ok = storage::card().card()->readSectors(lba, static_cast<uint8_t*>(buffer), bufferSize / 512);
+  g_stats.readMicros += timebase::captureFromIsr() - startedAt;
+  if (ok) {
+    return static_cast<int32_t>(bufferSize);
+  }
+  ++g_stats.readErrors;
+  noteError(lba);
+  return -1;
 }
 
 int32_t writeCallback(uint32_t lba, uint8_t* buffer, uint32_t bufferSize) {
-  return storage::card().card()->writeSectors(lba, buffer, bufferSize / 512) ? static_cast<int32_t>(bufferSize)
-                                                                              : -1;
+  ++g_stats.writes;
+  if (storage::card().card()->writeSectors(lba, buffer, bufferSize / 512)) {
+    return static_cast<int32_t>(bufferSize);
+  }
+  ++g_stats.writeErrors;
+  noteError(lba);
+  return -1;
 }
 
-void flushCallback() { storage::card().card()->syncDevice(); }
+void flushCallback() {
+  ++g_stats.flushes;
+  if (!storage::card().card()->syncDevice()) {
+    ++g_stats.flushErrors;
+    noteError(0);
+  }
+}
 
 }  // namespace
 
 namespace usbdrive {
+
+Stats stats() {
+  Stats copy;
+  noInterrupts();
+  copy.reads = g_stats.reads;
+  copy.writes = g_stats.writes;
+  copy.flushes = g_stats.flushes;
+  copy.readErrors = g_stats.readErrors;
+  copy.writeErrors = g_stats.writeErrors;
+  copy.flushErrors = g_stats.flushErrors;
+  copy.readMicros = g_stats.readMicros;
+  copy.lastErrorCode = g_stats.lastErrorCode;
+  copy.lastErrorData = g_stats.lastErrorData;
+  copy.lastErrorLba = g_stats.lastErrorLba;
+  interrupts();
+  return copy;
+}
 
 bool usbPowerPresent() { return (NRF_POWER->USBREGSTATUS & POWER_USBREGSTATUS_VBUSDETECT_Msk) != 0; }
 

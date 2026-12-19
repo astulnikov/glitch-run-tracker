@@ -23,7 +23,8 @@ About $40 per node plus tools. Prices are US list prices looked up in December 2
 | 9 | USB-C data cable | Charging, firmware, copying files | ~$3 |
 
 - Buy the **Sense** version of the XIAO. The plain one has no motion sensor.
-- Cards must be **32 GB or smaller and FAT32**. The firmware's card library is built without exFAT
+- Cards must be **32 GB or smaller and FAT32**, formatted with the SD Association's formatter (see
+  [firmware.md](firmware.md#formatting-cards)). The firmware's card library is built without exFAT
   support, which is what larger cards use.
 - Do not use the common 5 V "Arduino SD module" with a regulator and level-shifter chip. On 3.3 V
   the card is under-powered. A microSD-to-SD adapter with wires soldered to its contacts works and

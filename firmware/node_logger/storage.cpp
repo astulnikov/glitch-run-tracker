@@ -43,8 +43,8 @@ uint32_t highestLogIndex() {
 
 }  // namespace
 
-bool mount() {
-  return g_sd.begin(SdSpiConfig(SD_CS_PIN, DEDICATED_SPI, SD_SCK_MHZ(SD_SPI_MHZ)));
+bool mount(uint32_t spiMhz) {
+  return g_sd.begin(SdSpiConfig(SD_CS_PIN, DEDICATED_SPI, SD_SCK_MHZ(spiMhz)));
 }
 
 bool openNextLog() {

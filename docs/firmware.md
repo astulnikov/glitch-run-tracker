@@ -6,8 +6,9 @@ writes everything to a microSD card. There is no radio in this version.
 
 > **State of this code.** It compiles without warnings for the XIAO nRF52840 Sense (Seeed nRF52
 > Boards 1.1.13, arduino-cli 1.6.0; 71 kB, 8 % of flash), and the file format has a passing
-> round-trip test. It has **never run on a board**. Expect to fix things on first contact with
-> hardware; the list at the end of this page says where to look first.
+> round-trip test. On one wired node, **docked mode has been tested**: upload, self-check (crystal,
+> card, sensor) and the card as a USB drive on a Mac. **Logging on battery has not been tested
+> yet.** The list at the end of this page says where to look first.
 
 ## Build and flash
 
@@ -100,8 +101,22 @@ to check a node before it goes under clothing. After that:
 ### Self-check over USB
 
 While docked, open a serial monitor on the node's port and press any key. It prints the device
-identifier, whether the crystal clock started, the card size, one accelerometer reading (a node
-lying flat should show about 1 g on one axis) and the battery voltage.
+identifier, whether the crystal clock started, the card size, one accelerometer reading (the three
+values together should amount to about 1 g for a node at rest), how many reads, writes and errors
+the computer has caused on the card, and the battery voltage.
+
+### Formatting cards
+
+Format cards with the SD Association's "SD Memory Card Formatter", not with macOS Disk Utility.
+
+When a FAT32 card is attached, macOS reads its whole allocation table before the drive is usable,
+and gives up after 20 seconds. Through the node that read runs at roughly 0.4 MB/s. The 8 GB card
+tested had 4 KB clusters and a 7.5 MB table: mounting took 18.7 seconds, which leaves almost no
+margin. The SD standard's format uses 32 KB clusters, which makes the table 8 times smaller on a
+card of that size. The standard's cluster size is from memory and the faster mount is calculated,
+not yet measured.
+
+If a card does not appear, or appears and vanishes after 20 seconds, this is the cause.
 
 ### Aligning nodes in time
 
@@ -124,7 +139,8 @@ All in `firmware/node_logger/config.h`:
 | Setting | Default | Meaning |
 |---|---|---|
 | `SD_CS_PIN` | 7 | The XIAO pad wired to the breakout's CS |
-| `SD_SPI_MHZ` | 8 | Card bus speed; lower it if long wires cause card errors |
+| `SD_SPI_MHZ` | 8 | Card bus speed while logging; lower it if long wires cause card errors |
+| `SD_SPI_MHZ_DOCKED` | 16 | Card bus speed as a USB drive. At 8 a Mac dropped the drive, see "Formatting cards" |
 | `IMU_WATERMARK_SETS` | 32 | Samples the sensor collects before waking the processor (77 ms) |
 | `STORAGE_SYNC_MS` | 2000 | How much data a power cut can cost |
 | `LED_LOGGING_FLASH_MS` | 30 | Length of the green recording flash |
@@ -283,15 +299,14 @@ Check these first if something misbehaves. Each is an assumption the code makes.
 | The sensor's interrupt fires exactly when the buffer holds 32 sets | `logger_app.cpp`, `anchorIndex` | "Read lag" line of the decoder, see above |
 | One long I2C read returns consecutive buffer words | `imu_lsm6ds3.cpp` | A node at rest shows a steady 1 g, not values jumping between axes |
 | Order of values in a set is gyro x, y, z then accel x, y, z | `imu_lsm6ds3.cpp`, decoder | At rest the accel columns show 1 g and the gyro columns near zero |
-| The sensor's power pin needs high drive strength | `imu_lsm6ds3.cpp` | Three red flashes mean the sensor is not answering |
 | The battery divider is 1 MΩ over 510 kΩ | `config.h` | Compare the self-check's battery value with a multimeter |
 | The LEDs light when their pin is low | `config.h` | The LED is dark most of the time while logging |
-| The card appears as a drive when docked | `usb_drive.cpp` | Plug in and look |
 | The 0.8 s sensor buffer is enough to ride out slow card writes | design | "overruns" stays 0 in the decoder summary, also in the cold |
 
 ## Known limits
 
-- Cards must be FAT32, 32 GB or smaller.
+- Cards must be FAT32, 32 GB or smaller, and formatted as described under "Formatting cards".
+- macOS writes its own index files (`.Spotlight-V100`, `.fseventsd`) to the card when it mounts.
 - No logging while on USB power.
 - No radio: no live view, no remote start, no automatic time alignment.
 - Battery life is not measured. The crystal oscillator and timer stay on to keep timestamps exact,

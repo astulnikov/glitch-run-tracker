@@ -6,8 +6,9 @@
 
 namespace storage {
 
-// Mounts the card. Returns false if there is no card, it is not FAT16/FAT32, or the wiring is wrong.
-bool mount();
+// Mounts the card at the given bus speed. Returns false if there is no card, it is not
+// FAT16/FAT32, or the wiring is wrong.
+bool mount(uint32_t spiMhz);
 
 // Creates the next LOGnnnnn.GRL file in the card's top folder. Returns false on failure.
 bool openNextLog();

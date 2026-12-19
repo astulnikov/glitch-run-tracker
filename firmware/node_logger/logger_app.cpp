@@ -130,7 +130,7 @@ void writeHealth() {
 }
 
 bool openLog() {
-  if (!storage::mount()) return false;
+  if (!storage::mount(SD_SPI_MHZ)) return false;
   storage::writeNodeInfo(deviceId());
   if (!storage::openNextLog()) return false;
   g_storageOk = true;
@@ -301,6 +301,31 @@ void printReport() {
   }
   imu::powerOff();
 
+  const usbdrive::Stats drive = usbdrive::stats();
+  Serial.print("usb drive:  ");
+  Serial.print(drive.reads);
+  Serial.print(" reads, ");
+  Serial.print(drive.writes);
+  Serial.print(" writes, ");
+  Serial.print(drive.flushes);
+  Serial.print(" flushes; errors ");
+  Serial.print(drive.readErrors);
+  Serial.print(" / ");
+  Serial.print(drive.writeErrors);
+  Serial.print(" / ");
+  Serial.print(drive.flushErrors);
+  Serial.print("; card read time ");
+  Serial.print(drive.readMicros / 1000);
+  Serial.println(" ms");
+  if (drive.readErrors + drive.writeErrors + drive.flushErrors > 0) {
+    Serial.print("            last error code 0x");
+    Serial.print(drive.lastErrorCode, HEX);
+    Serial.print(", data 0x");
+    Serial.print(drive.lastErrorData, HEX);
+    Serial.print(", block ");
+    Serial.println(drive.lastErrorLba);
+  }
+
   Serial.print("battery:    ");
   Serial.print(readBatteryMv());
   Serial.println(" mV (unconfirmed divider, see config.h)");
@@ -308,7 +333,7 @@ void printReport() {
 
 void startDocked() {
   Serial.begin(115200);
-  const bool cardReady = storage::mount();
+  const bool cardReady = storage::mount(SD_SPI_MHZ_DOCKED);
   if (cardReady) g_cardSectors = storage::card().card()->sectorCount();
   usbdrive::begin(cardReady);
   led::set(cardReady ? led::kDocked : led::kErrorCard);
