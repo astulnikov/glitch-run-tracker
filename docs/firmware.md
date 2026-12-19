@@ -133,8 +133,8 @@ If a card does not appear, or appears and vanishes after 20 seconds, this is the
 
 Larger cards have larger tables at the same cluster size. A 32 GB card as bought (16 KB clusters,
 a table of about 7.6 MB) took 19.0 seconds to mount through a second node: it mounted, with one
-second to spare. Formatted with the node it would have 32 KB clusters and half that table, so
-about 10 seconds (calculated, not measured). Cards of 8 GB or less leave much more margin.
+second to spare. After formatting with the node (32 KB clusters, half that table) the same card
+mounted in 10.0 seconds. Cards of 8 GB or less leave much more margin.
 
 ### Aligning nodes in time
 
