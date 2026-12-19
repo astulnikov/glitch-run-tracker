@@ -14,7 +14,8 @@ This repository holds the node hardware design, the node firmware and the laptop
 | Node hardware, step 1 (ready-made modules, hand-wired) | Parts list and wiring defined; no node built yet |
 | Node firmware, step 1 (stand-alone logger) | Runs on one wired node. A first 70 s recording on battery decoded with no gaps or errors |
 | Log file format and laptop decoder | Written; a round-trip test passes on a laptop |
-| Time alignment across nodes, body reconstruction, animation | Not started |
+| Time alignment across nodes | Tool written; works on simulated nodes and on real movement replayed as a second node. **Not tested with two real nodes** |
+| Body reconstruction, animation | Not started |
 
 What has been measured on hardware so far, and what is still open, is in
 [docs/firmware.md](docs/firmware.md#first-recording-on-hardware).
@@ -25,6 +26,8 @@ What has been measured on hardware so far, and what is still open, is in
 firmware/node_logger/   Arduino sketch for the Seeed XIAO nRF52840 Sense
 tools/decode_log.py     reads a node's log file, prints a summary, writes CSV
 tools/test_decode_log.py  round-trip test: firmware encoder -> file -> decoder
+tools/align_logs.py     puts several nodes' recordings on one timeline
+tools/test_align_logs.py  test of the alignment on simulated nodes
 docs/                   design, hardware, firmware, research
 ```
 
@@ -48,8 +51,19 @@ docs/                   design, hardware, firmware, research
    python3 tools/decode_log.py LOG00001.GRL --csv run.csv
    ```
 
-To check the file format and decoder on a laptop (needs Python 3 and a C++ compiler):
+With recordings from several nodes that were moved together at the start and the end
+(see [docs/firmware.md](docs/firmware.md#aligning-nodes-in-time)):
+
+```bash
+python3 tools/align_logs.py NODE1.GRL NODE2.GRL NODE3.GRL --csv-dir aligned/
+```
+
+To check the laptop tools (Python 3; the first test also needs a C++ compiler):
 
 ```bash
 python3 tools/test_decode_log.py
+```
+
+```bash
+python3 tools/test_align_logs.py
 ```

@@ -140,13 +140,44 @@ Each node timestamps with its own clock, which starts at zero at power-on. To pu
 one timeline:
 
 1. Switch all nodes on.
-2. Put them together in one box or hold them in one hand and give three sharp shakes.
+2. Hold them together as one solid bundle (a rubber band around them, or a snug box) and move the
+   bundle about for 5 seconds: turn it and shake it, irregularly.
 3. Mount them and ride.
-4. At the end, before switching off, take them off and shake them together again.
+4. At the end, before switching off, take them off, bundle them and move them together again.
 
-The shared shakes appear in every recording. Matching them gives each node's clock offset, and the
-difference between the first and second match gives its drift. The tool that does this matching is
-not written yet.
+Then, with one log file per node:
+
+```bash
+python3 tools/align_logs.py PELVIS.GRL LEFT.GRL RIGHT.GRL --out alignment.json --csv-dir aligned/
+```
+
+The first file is the reference. For every other node the tool prints a clock offset and drift,
+and a score for each of the two matches. It writes them to the JSON file, and writes one CSV per
+node with an added column of common time.
+
+- **The bundle must be solid.** The tool compares how strongly each node rotates and accelerates.
+  Nodes that move as one body rotate identically, whatever way each is turned. Nodes rattling
+  loose in a box do not.
+- **Irregular movement matches best.** A steady rhythm looks the same one beat later.
+- **Timing of the shared movement.** By default the tool searches the first 300 seconds after
+  each node's switch-on, and the last 300 seconds of the reference recording. Use `--window` to
+  change that. The other nodes must still be recording at the second shared movement.
+- **Score.** Near 1 means the nodes moved as one; unrelated movement scores below 0.2. Below 0.5
+  the tool prints a warning and exits with status 1. A drift above 300 parts per million is
+  flagged as a wrong match, since two crystal clocks cannot differ by that much.
+- **Without a second shared movement** the offset is still found, and drift is taken as zero.
+
+How well this works is known only in part:
+
+| Test | Result |
+|---|---|
+| Three simulated nodes, each with its own switch-on time, clock error, sample rate and orientation | Offset right to under 0.1 ms, drift to about 1 part per million |
+| A real recording against a copy of itself with a shifted, drifting clock, another sample rate, turned axes and added noise | Right to 0.1 to 0.4 ms at the matched moments; scores 0.98 to 1.00 |
+| Two unrelated real recordings | Scores 0.18: correctly flagged |
+| Two real nodes moved together | **Not tested.** Needs a second node |
+
+The second test uses real hand movement, but both "nodes" see exactly the same movement. Two real
+nodes in a bundle will differ a little, by an amount nobody has measured yet.
 
 ## Settings
 
@@ -307,6 +338,15 @@ log that includes a damaged record, stray bytes, a buffer overrun and a cut-off 
 checks what the decoder makes of it: every value, and every sample time to within 10 µs. This
 covers the format and the decoder only, not the firmware's behaviour on a board.
 
+```bash
+python3 tools/test_align_logs.py
+```
+
+Simulates nodes that are shaken together near the start and the end of a session and move
+separately in between, and checks that `align_logs.py` recovers each node's clock offset and
+drift, flags a node that was not part of the shake, and handles a recording too short for a drift
+estimate. This covers the method on idealised data only.
+
 ## First recording on hardware
 
 One node, 70 seconds on battery at room temperature, stopped by plugging in USB (19 December 2026).
@@ -386,7 +426,8 @@ A recording with the node lying on a table would give both.
 - Cards must be FAT32, 32 GB or smaller, and formatted as described under "Formatting cards".
 - macOS writes its own index files (`.Spotlight-V100`, `.fseventsd`) to the card when it mounts.
 - No logging while on USB power.
-- No radio: no live view, no remote start, no automatic time alignment.
+- No radio: no live view, no remote start. Time alignment needs the shared movement described
+  under "Aligning nodes in time".
 - Battery life is not measured. The crystal oscillator and timer stay on to keep timestamps exact,
   which costs more power than a sleep-optimised design would.
 - Up to 99 999 log files per card.

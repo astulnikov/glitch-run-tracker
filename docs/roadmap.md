@@ -17,7 +17,8 @@ sample rate.
 ## 2. Three nodes, clocks aligned
 
 - [ ] Build two more nodes.
-- [ ] Write the tool that finds the shared shakes and puts all nodes on one timeline.
+- [x] Write the tool that finds the shared shakes and puts all nodes on one timeline
+      (`tools/align_logs.py`; tested on simulated nodes only).
 - [ ] Check alignment by tapping all three nodes together mid-recording: the taps should line up
       to within a sample or two.
 

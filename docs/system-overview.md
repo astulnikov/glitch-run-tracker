@@ -62,9 +62,9 @@ Details on placement are in [node-hardware.md](node-hardware.md#where-to-mount).
 ## How the data is interpreted
 
 1. **One clock for all nodes.** Every node timestamps samples with its own crystal clock, which is
-   never adjusted. Before and after a session all nodes are shaken together in one box; that shared
-   jolt is found in every recording and gives each node's offset and drift. Later versions add a
-   radio time beacon instead.
+   never adjusted. Before and after a session all nodes are moved together as one bundle; that
+   shared movement is found in every recording and gives each node's offset and drift. Later
+   versions add a radio time beacon instead.
 2. **Orientation of each node.** A fusion filter (VQF, run offline) integrates the gyroscope and
    uses gravity to stop tilt from drifting. In a carved turn the accelerometer feels the turn force
    as well as gravity, so the acceleration known from GPS is subtracted first.
