@@ -12,13 +12,12 @@ This repository holds the node hardware design, the node firmware and the laptop
 |---|---|
 | Research and system design | Done, see [docs](docs/) |
 | Node hardware, step 1 (ready-made modules, hand-wired) | Parts list and wiring defined; no node built yet |
-| Node firmware, step 1 (stand-alone logger) | Runs on one wired node: self-check and USB drive tested. **Logging on battery not tested yet** |
+| Node firmware, step 1 (stand-alone logger) | Runs on one wired node. A first 70 s recording on battery decoded with no gaps or errors |
 | Log file format and laptop decoder | Written; a round-trip test passes on a laptop |
 | Time alignment across nodes, body reconstruction, animation | Not started |
 
-The firmware's known open points are listed in
-[docs/firmware.md](docs/firmware.md#not-yet-confirmed-on-hardware). Read that list before the
-first power-on.
+What has been measured on hardware so far, and what is still open, is in
+[docs/firmware.md](docs/firmware.md#first-recording-on-hardware).
 
 ## Layout
 

@@ -6,7 +6,7 @@ Ordered so that each step answers a question the next one depends on.
 
 - [x] Compile the firmware with the real board package.
 - [x] Flash a XIAO, run the USB self-check.
-- [ ] Wire the card, record on battery, decode the file.
+- [x] Wire the card, record on battery, decode the file.
 - [ ] Work through the table "Not yet confirmed on hardware" in [firmware.md](firmware.md).
 - [ ] Measure current draw and estimate battery life.
 - [ ] Leave a node logging in a freezer for an hour; check for overruns and write errors.

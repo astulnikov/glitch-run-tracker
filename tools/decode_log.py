@@ -209,12 +209,25 @@ class Segment:
         span = indices[k + 1] - indices[k]
         return times[k] + (index - indices[k]) * (times[k + 1] - times[k]) / span
 
-    def anchor_residuals(self):
-        """How far each anchor lies from a straight line through the first and last one."""
+    def anchor_jitter(self):
+        """How far each anchor lies from the straight line through its two neighbours.
+
+        Slow drift of the sensor's sample rate cancels out here, so what remains is timing noise.
+        An anchor tied to the wrong sample would stand out by hundreds of microseconds.
+        """
         if self.anchor_count < 3:
             return []
-        index0, time0 = self._indices[0], self._times[0]
-        return [t - (time0 + (i - index0) * self.period_us) for i, t in zip(self._indices, self._times)]
+        i, t = self._indices, self._times
+        return [t[k] - (t[k - 1] + (i[k] - i[k - 1]) * (t[k + 1] - t[k - 1]) / (i[k + 1] - i[k - 1]))
+                for k in range(1, len(i) - 1)]
+
+    def rate_at_ends(self):
+        """Sample rate in Hz over the first and the last tenth of the anchors, or None."""
+        if self.anchor_count < 20:
+            return None
+        i, t = self._indices, self._times
+        n = len(i) // 10
+        return ((i[n] - i[0]) * 1e6 / (t[n] - t[0]), (i[-1] - i[-1 - n]) * 1e6 / (t[-1] - t[-1 - n]))
 
     def read_lags(self):
         """For each batch, how long after its newest sample the node started reading it."""
@@ -270,17 +283,20 @@ def summarize(log, segments, out=sys.stdout):
         timing = "%d anchors" % segment.anchor_count if segment.anchor_count else "NO ANCHORS (read times used)"
         line("segment %d: %d sets, %.2f s, measured rate %.3f Hz, %d sets missing, %s" %
              (number, segment.set_count, duration, rate, segment.missing_sets, timing))
-        residuals = segment.anchor_residuals()
-        if residuals:
-            line("  anchor scatter around a straight line: %.0f us standard deviation, %.0f us worst" %
-                 (statistics.pstdev(residuals), max(abs(r) for r in residuals)))
+        jitter = segment.anchor_jitter()
+        if jitter:
+            line("  time-mark jitter: %.0f us standard deviation, %.0f us worst" %
+                 (statistics.pstdev(jitter), max(abs(j) for j in jitter)))
+        ends = segment.rate_at_ends()
+        if ends:
+            line("  sample rate at start %.3f Hz, at end %.3f Hz" % ends)
         if segment.anchor_count:
-            # With anchors that mean what the firmware assumes, this lies between about -300 us
-            # and one sample period. A shift by a whole sample period means the anchor is
-            # attached to the wrong sample.
+            # How promptly the node empties the sensor's buffer. It says nothing about whether
+            # the anchors are right: for a batch that ends at its anchor sample, it is simply
+            # the delay between the sensor's interrupt and the read.
             lags = segment.read_lags()
-            line("  read lag behind newest sample: min %.0f us, median %.0f us, max %.0f us" %
-                 (min(lags), statistics.median(lags), max(lags)))
+            line("  buffer read started %.0f to %.0f us after the newest sample (median %.0f)" %
+                 (min(lags), max(lags), statistics.median(lags)))
 
     if log.health:
         batteries = [h["battery_mv"] for h in log.health if h["battery_mv"]]

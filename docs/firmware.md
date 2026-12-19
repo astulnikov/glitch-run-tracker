@@ -6,9 +6,10 @@ writes everything to a microSD card. There is no radio in this version.
 
 > **State of this code.** It compiles without warnings for the XIAO nRF52840 Sense (Seeed nRF52
 > Boards 1.1.13, arduino-cli 1.6.0; 71 kB, 8 % of flash), and the file format has a passing
-> round-trip test. On one wired node, **docked mode has been tested**: upload, self-check (crystal,
-> card, sensor) and the card as a USB drive on a Mac. **Logging on battery has not been tested
-> yet.** The list at the end of this page says where to look first.
+> round-trip test. It has run on **one wired node**: upload, self-check, the card as a USB drive on
+> a Mac, card format, and a first 70-second recording on battery that decoded without a single
+> gap or error. Results are under "First recording on hardware" below. Not tested yet: stopping by
+> cutting power, long recordings, cold, and more than one node.
 
 ## Build and flash
 
@@ -285,13 +286,15 @@ Prints the header, record counts, damage found, each timing segment with its mea
 battery and temperature range, and every event. The CSV has one row per sample: segment, set
 index, time in microseconds, acceleration in g and rotation rate in degrees per second.
 
-Two lines of the summary are checks of the timing method itself:
+Three lines per segment describe the timing:
 
-- **Anchor scatter** should be a few tens of microseconds at most. More means the interrupt is
-  being served late or the sensor's rate wanders.
-- **Read lag behind newest sample** should lie between about −300 µs and one sample period
-  (2400 µs). If it is shifted by a whole sample period, the anchor is attached to the wrong sample
-  and `anchorIndex` in the firmware is off by one.
+- **Time-mark jitter** compares each anchor with the line through its two neighbours, so slow
+  drift of the sensor's sample rate cancels out. It should be a few tens of microseconds at most.
+  An anchor tied to the wrong sample would show up as about a thousand.
+- **Sample rate at start and at end** shows how much the sensor's own clock drifted during the
+  recording.
+- **Buffer read started ... after the newest sample** shows how promptly the node empties the
+  sensor's buffer. It is not a check of the anchors.
 
 ## Tests
 
@@ -304,19 +307,52 @@ log that includes a damaged record, stray bytes, a buffer overrun and a cut-off 
 checks what the decoder makes of it: every value, and every sample time to within 10 µs. This
 covers the format and the decoder only, not the firmware's behaviour on a board.
 
-## Not yet confirmed on hardware
+## First recording on hardware
 
-Check these first if something misbehaves. Each is an assumption the code makes.
+One node, 70 seconds on battery at room temperature, stopped by plugging in USB (19 December 2026).
+
+| What | Result |
+|---|---|
+| File | 398 kB, no damaged records, 0 overruns, 0 card errors, 0 dropped sets, 0 sensor bus errors |
+| Samples | 30 334, none missing |
+| Sample rate | 432.15 Hz, not the nominal 416 Hz: this sensor's own clock runs 3.9 % fast |
+| Rate drift | 432.140 Hz at the start, 432.165 Hz at the end, while the sensor cooled from 22.2 to 20.5 °C |
+| Time-mark jitter | 2 µs standard deviation, 16 µs worst, over 928 anchors |
+| At rest | Acceleration 1.02 g in total; rotation rate within 2.5 degrees/s of zero on every axis |
+| Movement | Turning the node onto its sides and shaking it show up as expected; a hand shake reached 15.8 g on one axis, just under the 16 g limit |
+
+What this confirms:
+
+- **TIMER4 is free** and the crystal clock runs: timestamps are steady to microseconds.
+- **The sensor's interrupt fires when the buffer holds exactly 32 sets.** Every batch read after an
+  interrupt held exactly 32 sets, and the time per sample between consecutive anchors varied by
+  under one microsecond although anchors were 32, 37 or 38 samples apart.
+- **Long I2C reads return consecutive buffer words**, and each set is gyroscope then
+  accelerometer: gravity appears only in the accelerometer columns.
+- **The measured sample rate must be used, never the nominal one.** The decoder already does this.
+
+Two things the recording showed that were not expected:
+
+- **About one batch in eight is a short one of 5 or 6 sets without an anchor.** When a new sample
+  arrives just as a read begins, the buffer level crosses the watermark a second time and the
+  sensor raises a second interrupt. The firmware recognises it as unusable for timing, as
+  designed, but still reads the buffer. No data or timing is lost; it costs a few extra records.
+- **A hand shake nearly reached the sensor's range limit.** Impacts on boots and boards will exceed
+  it, as the research predicted.
+
+A constant offset of a whole number of samples between anchor and sample cannot be ruled out from
+one node's data. It would be the same on every node running this firmware, so it does not affect
+aligning nodes with each other.
+
+## Not yet confirmed on hardware
 
 | Assumption | Where | How to check |
 |---|---|---|
-| TIMER4 is free. No use of it was found in the board package's core or in the libraries this sketch links | `timebase.cpp` | Timestamps advance steadily; "anchor scatter" is small |
-| The sensor's interrupt fires exactly when the buffer holds 32 sets | `logger_app.cpp`, `anchorIndex` | "Read lag" line of the decoder, see above |
-| One long I2C read returns consecutive buffer words | `imu_lsm6ds3.cpp` | A node at rest shows a steady 1 g, not values jumping between axes |
-| Order of values in a set is gyro x, y, z then accel x, y, z | `imu_lsm6ds3.cpp`, decoder | At rest the accel columns show 1 g and the gyro columns near zero |
 | The battery divider is 1 MΩ over 510 kΩ | `config.h` | Compare the self-check's battery value with a multimeter |
-| The LEDs light when their pin is low | `config.h` | The LED is dark most of the time while logging |
-| The 0.8 s sensor buffer is enough to ride out slow card writes | design | "overruns" stays 0 in the decoder summary, also in the cold |
+| The LEDs light when their pin is low | `config.h` | Steady green for 2 s after switching on, then short flashes |
+| A recording survives being stopped by cutting power | design | Switch off mid-recording, decode the file |
+| The 0.8 s sensor buffer is enough to ride out slow card writes | design | "overruns" stays 0 over hours, also in the cold |
+| Which physical direction each of x, y and z is | sensor mounting | Lay the node on each face and note which axis reads 1 g |
 
 ## Known limits
 

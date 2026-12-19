@@ -116,6 +116,26 @@ class DecodeLogTest(unittest.TestCase):
             self.assertLess(worst, 10.0)
             self.assertAlmostEqual(segment.period_us, PERIOD_US, delta=0.05)
 
+    def test_anchor_jitter_and_rate(self):
+        for segment in self.segments:
+            jitter = segment.anchor_jitter()
+            self.assertEqual(len(jitter), segment.anchor_count - 2)
+            # Simulated interrupt delay is 0 to 4 us, so neighbours disagree by a few us at most.
+            self.assertLess(max(abs(j) for j in jitter), 5.0)
+        start, end = self.segments[0].rate_at_ends()
+        self.assertAlmostEqual(start, 1e6 / PERIOD_US, delta=0.01)
+        self.assertAlmostEqual(end, 1e6 / PERIOD_US, delta=0.01)
+
+    def test_misnumbered_anchor_stands_out(self):
+        segment = self.segments[0]
+        batch = next(b for b in segment.batches[5:] if b.has_anchor)
+        batch.anchor_index -= 1
+        try:
+            shifted = decode_log.Segment(segment.batches, 1e6 / 416.0)
+            self.assertGreater(max(abs(j) for j in shifted.anchor_jitter()), PERIOD_US * 0.4)
+        finally:
+            batch.anchor_index += 1
+
     def test_read_lag_diagnostic(self):
         for segment in self.segments:
             lags = segment.read_lags()
