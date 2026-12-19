@@ -536,6 +536,7 @@ void loopLogging() {
 
 void loggerSetup() {
   led::begin();
+  led::lampTest();
 
   // Keep the battery divider connected. Left disconnected, the measuring pin can see the full
   // battery voltage while charging, which is above the processor's limit.

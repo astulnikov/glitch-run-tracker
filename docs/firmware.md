@@ -81,9 +81,13 @@ also counts as USB power, so a node does not log while charging.
 
 ### LED
 
-After switching on, the LED stays dark for about 2 seconds, then shows **steady green for
-2 seconds**: the first samples are on the card and would survive a power cut. This is the moment
-to check a node before it goes under clothing. After that:
+At every start, on battery or on USB, the LED first shows **red, green and blue in turn** for
+half a second in all. That only says the node has power and its LED works. A node that shows
+nothing when power is applied has no power.
+
+On battery the LED then stays dark for about 2 seconds and shows **steady green for 2 seconds**:
+the first samples are on the card and would survive a power cut. This is the moment to check a
+node before it goes under clothing. After that:
 
 | Pattern (repeats every 2 s) | Meaning |
 |---|---|
@@ -96,8 +100,11 @@ to check a node before it goes under clothing. After that:
 - The green flash stops within a second if samples stop being stored, whatever the cause.
 - In logging mode the node retries a failed card or sensor every 5 seconds. It does not yet restart
   a sensor that answers but delivers no samples.
-- The flash is 30 ms long to save battery. If it is hard to see in sunlight, raise
-  `LED_LOGGING_FLASH_MS` in `config.h`.
+- The flash is 100 ms long. If it is hard to see in sunlight, raise `LED_LOGGING_FLASH_MS` in
+  `config.h`.
+- The start-up colours and the longer flash compile but have not run on a board yet. They were
+  added after a node recorded on battery four times while its owner saw no light at all; the cause
+  of that is not known.
 
 ### Self-check over USB
 
@@ -197,7 +204,8 @@ All in `firmware/node_logger/config.h`:
 | `SD_SPI_MHZ_DOCKED` | 16 | Card bus speed as a USB drive. At 8 a Mac dropped the drive, see "Formatting cards" |
 | `IMU_WATERMARK_SETS` | 32 | Samples the sensor collects before waking the processor (77 ms) |
 | `STORAGE_SYNC_MS` | 2000 | How much data a power cut can cost |
-| `LED_LOGGING_FLASH_MS` | 30 | Length of the green recording flash |
+| `LED_LOGGING_FLASH_MS` | 100 | Length of the green recording flash |
+| `LED_LAMP_TEST_MS` | 150 | Length of each of the three colours shown at start |
 | `LOW_BATTERY_MV` | 0 (off) | Stop logging below this voltage. Enable only after checking the battery reading against a multimeter |
 
 Sample rate and ranges are fixed in `imu_lsm6ds3.cpp`: 416 Hz, ±16 g, ±2000 degrees/s.

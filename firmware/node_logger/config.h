@@ -28,7 +28,9 @@
 #define LED_OFF HIGH
 // Length of the green "recording" flash. Longer is easier to see in sunlight and costs a
 // little more battery.
-#define LED_LOGGING_FLASH_MS 30
+#define LED_LOGGING_FLASH_MS 100
+// At every start the LED shows red, green and blue for this long each.
+#define LED_LAMP_TEST_MS 150
 // Once the first samples are safely on the card, the LED stays green this long.
 #define LED_START_CONFIRM_MS 2000
 // With no samples stored for this long, the green flash is replaced by a red one.

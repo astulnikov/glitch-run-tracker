@@ -16,6 +16,12 @@ enum Mode : uint8_t {
 };
 
 void begin();
+
+// Red, green, blue in turn, once. Shown at every start, before anything else can fail, so a
+// node that stays dark after power is applied has no power or no working LED. Blocks for
+// three times LED_LAMP_TEST_MS.
+void lampTest();
+
 void set(Mode mode);
 
 // Call often from the main loop; it never blocks.

@@ -29,6 +29,16 @@ void begin() {
   show(false, false, false);
 }
 
+void lampTest() {
+  show(true, false, false);
+  delay(LED_LAMP_TEST_MS);
+  show(false, true, false);
+  delay(LED_LAMP_TEST_MS);
+  show(false, false, true);
+  delay(LED_LAMP_TEST_MS);
+  show(false, false, false);
+}
+
 void set(Mode mode) { g_mode = mode; }
 
 void update() {
