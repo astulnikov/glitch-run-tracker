@@ -28,4 +28,11 @@ Stats stats();
 // an empty drive, so the serial self-check stays reachable.
 void begin(bool cardReady);
 
+// Tells the computer the card has been removed and stops serving its requests, so the node can
+// use the card itself. Eject the drive on the computer first.
+void takeOffline();
+
+// Offers the mounted card to the computer again, as if it had just been inserted.
+void bringOnline();
+
 }  // namespace usbdrive

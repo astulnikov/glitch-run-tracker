@@ -12,6 +12,8 @@ namespace {
 
 Adafruit_USBD_MSC g_msc;
 volatile usbdrive::Stats g_stats = {};
+// True while the node itself is using the card. Requests from the computer are refused then.
+volatile bool g_offline = false;
 
 void noteError(uint32_t lba) {
   g_stats.lastErrorCode = storage::card().card()->errorCode();
@@ -20,6 +22,7 @@ void noteError(uint32_t lba) {
 }
 
 int32_t readCallback(uint32_t lba, void* buffer, uint32_t bufferSize) {
+  if (g_offline) return -1;
   ++g_stats.reads;
   const uint32_t startedAt = timebase::captureFromIsr();
   const bool ok = storage::card().card()->readSectors(lba, static_cast<uint8_t*>(buffer), bufferSize / 512);
@@ -33,6 +36,7 @@ int32_t readCallback(uint32_t lba, void* buffer, uint32_t bufferSize) {
 }
 
 int32_t writeCallback(uint32_t lba, uint8_t* buffer, uint32_t bufferSize) {
+  if (g_offline) return -1;
   ++g_stats.writes;
   if (storage::card().card()->writeSectors(lba, buffer, bufferSize / 512)) {
     return static_cast<int32_t>(bufferSize);
@@ -43,6 +47,7 @@ int32_t writeCallback(uint32_t lba, uint8_t* buffer, uint32_t bufferSize) {
 }
 
 void flushCallback() {
+  if (g_offline) return;
   ++g_stats.flushes;
   if (!storage::card().card()->syncDevice()) {
     ++g_stats.flushErrors;
@@ -92,6 +97,17 @@ void begin(bool cardReady) {
     g_msc.setCapacity(storage::card().card()->sectorCount(), 512);
     g_msc.setUnitReady(true);
   }
+}
+
+void takeOffline() {
+  g_offline = true;
+  g_msc.setUnitReady(false);
+}
+
+void bringOnline() {
+  g_msc.setCapacity(storage::card().card()->sectorCount(), 512);
+  g_offline = false;
+  g_msc.setUnitReady(true);
 }
 
 }  // namespace usbdrive

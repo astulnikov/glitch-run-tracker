@@ -103,20 +103,33 @@ to check a node before it goes under clothing. After that:
 While docked, open a serial monitor on the node's port and press any key. It prints the device
 identifier, whether the crystal clock started, the card size, one accelerometer reading (the three
 values together should amount to about 1 g for a node at rest), how many reads, writes and errors
-the computer has caused on the card, and the battery voltage.
+the computer has caused on the card, and the battery voltage. `F` starts a card format instead,
+see below.
 
 ### Formatting cards
 
-Format cards with the SD Association's "SD Memory Card Formatter", not with macOS Disk Utility.
+Format cards with the node itself, or with the SD Association's "SD Memory Card Formatter". Do not
+use macOS Disk Utility.
 
-When a FAT32 card is attached, macOS reads its whole allocation table before the drive is usable,
-and gives up after 20 seconds. Through the node that read runs at roughly 0.4 MB/s. The 8 GB card
-tested had 4 KB clusters and a 7.5 MB table: mounting took 18.7 seconds, which leaves almost no
-margin. The SD standard's format uses 32 KB clusters, which makes the table 8 times smaller on a
-card of that size. The standard's cluster size is from memory and the faster mount is calculated,
-not yet measured.
+To format with the node, which also works for a card sealed inside it:
+
+1. Plug the node in and eject its drive on the computer.
+2. Open a serial monitor on the node's port and press `F`.
+3. Type `ERASE` and press Enter. Anything else cancels, as does waiting 30 seconds.
+
+Everything on the card is erased. The node then writes `NODE.TXT` and offers the card to the
+computer again.
+
+Why it matters: when a FAT32 card is attached, macOS reads its whole allocation table before the
+drive is usable, and gives up after 20 seconds. Through the node that read runs at roughly
+0.4 MB/s. The 8 GB card tested had 4 KB clusters and a 7.5 MB table: mounting took 18.7 seconds,
+which leaves almost no margin. The node's formatter uses the SD standard layout, 32 KB clusters on
+cards from 1 to 32 GB, which makes the table 8 times smaller on a card of that size.
 
 If a card does not appear, or appears and vanishes after 20 seconds, this is the cause.
+
+> The format prompt and its cancel paths have been tested on a node. The format itself has not
+> been run yet.
 
 ### Aligning nodes in time
 

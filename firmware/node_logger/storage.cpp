@@ -47,6 +47,14 @@ bool mount(uint32_t spiMhz) {
   return g_sd.begin(SdSpiConfig(SD_CS_PIN, DEDICATED_SPI, SD_SCK_MHZ(spiMhz)));
 }
 
+bool format(uint32_t spiMhz, Print* progress) {
+  close();
+  // Start the card itself again, without needing a readable file system on it.
+  if (!g_sd.cardBegin(SdSpiConfig(SD_CS_PIN, DEDICATED_SPI, SD_SCK_MHZ(spiMhz)))) return false;
+  if (!g_sd.format(progress)) return false;
+  return g_sd.volumeBegin();
+}
+
 bool openNextLog() {
   if (g_log.isOpen()) g_log.close();
   const uint32_t index = highestLogIndex() + 1;

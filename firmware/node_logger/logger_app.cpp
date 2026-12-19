@@ -329,6 +329,78 @@ void printReport() {
   Serial.print("battery:    ");
   Serial.print(readBatteryMv());
   Serial.println(" mV (unconfirmed divider, see config.h)");
+  Serial.println("keys:       F = erase and format the card (asks first); any other key = this report");
+}
+
+// Erases the card on request from the serial console.
+void formatCard() {
+  Serial.println("Taking the card away from the computer...");
+  usbdrive::takeOffline();
+  // Lets a request that was already running finish, and the computer notice the removal.
+  delay(1500);
+
+  Serial.println("Formatting. This takes a few seconds; do not unplug.");
+  if (!storage::format(SD_SPI_MHZ_DOCKED, &Serial)) {
+    g_cardSectors = 0;
+    led::set(led::kErrorCard);
+    Serial.println("FORMAT FAILED. The card is not offered to the computer. Check the card and wiring.");
+    return;
+  }
+  storage::writeNodeInfo(deviceId());
+  g_cardSectors = storage::card().card()->sectorCount();
+  usbdrive::bringOnline();
+  led::set(led::kDocked);
+  Serial.println("Done. The card is empty and should appear on the computer again.");
+}
+
+// The docked serial console: F starts a card format, which must be confirmed by typing ERASE;
+// any other key prints the self-check.
+bool g_confirmingFormat = false;
+char g_confirmText[8];
+uint8_t g_confirmLength = 0;
+uint32_t g_confirmStartedMs = 0;
+
+void handleConsole() {
+  if (g_confirmingFormat && millis() - g_confirmStartedMs > 30000) {
+    g_confirmingFormat = false;
+    Serial.println("No confirmation. Format cancelled.");
+  }
+
+  bool reportWanted = false;
+  while (Serial.available() > 0) {
+    const char c = static_cast<char>(Serial.read());
+    if (!g_confirmingFormat) {
+      if (c == 'F' || c == 'f') {
+        g_confirmingFormat = true;
+        g_confirmLength = 0;
+        g_confirmStartedMs = millis();
+        Serial.println();
+        Serial.println("FORMAT CARD: this erases everything on the card and cannot be undone.");
+        Serial.println("Eject the drive on the computer first.");
+        Serial.println("Type ERASE and press Enter to go ahead, or just Enter to cancel.");
+      } else {
+        reportWanted = true;
+      }
+      continue;
+    }
+
+    if (c != '\r' && c != '\n') {
+      // One character more than the word is kept, so a longer entry cannot match.
+      if (g_confirmLength < sizeof(g_confirmText) - 1) g_confirmText[g_confirmLength++] = c;
+      continue;
+    }
+    g_confirmText[g_confirmLength] = '\0';
+    g_confirmingFormat = false;
+    // Whatever follows the line end (a second line-end character, say) is dropped.
+    while (Serial.available() > 0) Serial.read();
+    if (strcmp(g_confirmText, "ERASE") == 0) {
+      formatCard();
+    } else {
+      Serial.println("Format cancelled.");
+    }
+    return;
+  }
+  if (reportWanted) printReport();
 }
 
 void startDocked() {
@@ -344,12 +416,7 @@ void loopDocked() {
     delay(200);
     if (!usbdrive::usbPowerPresent()) restart();
   }
-  // Any key in a serial monitor prints a self-check. The card is not touched here: while
-  // docked it belongs to the computer.
-  if (Serial.available() > 0) {
-    while (Serial.available() > 0) Serial.read();
-    printReport();
-  }
+  handleConsole();
   led::update();
   delay(20);
 }

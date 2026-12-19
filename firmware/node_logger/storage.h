@@ -10,6 +10,11 @@ namespace storage {
 // FAT16/FAT32, or the wiring is wrong.
 bool mount(uint32_t spiMhz);
 
+// Erases the card and gives it a fresh FAT file system in the SD standard layout (32 KB clusters
+// on cards from 1 to 32 GB), then mounts it. Works on a card whose file system is unreadable.
+// Progress text goes to `progress` if it is not null.
+bool format(uint32_t spiMhz, Print* progress);
+
 // Creates the next LOGnnnnn.GRL file in the card's top folder. Returns false on failure.
 bool openNextLog();
 
