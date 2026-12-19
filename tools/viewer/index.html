@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two nodes in 3D</title>
+<meta name="claude:search" content="A 3D replay of two motion-sensor nodes on one shared timeline. Press play or drag the timeline to watch both nodes turn, and drag the scene to look from another side. Two blocks on a grid, above a chart of rotation speed and of how far apart the two orientations are. Also known as an IMU orientation viewer or sensor fusion playback.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--muted:light-dark(#4a5068,#9aa3c0);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dbef,#262e4a);--cobalt:#1240e0;--n1:light-dark(#1240e0,#5b82ff);--n2:light-dark(#e8590c,#ff8a3d);--diff:light-dark(#0b0d14,#e8ebf5);--shared:light-dark(#dbe4ff,#1b2650)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px)}
+h2{font-size:22px;margin-bottom:10px}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--cobalt);color:#fff;padding-block:22px 20px}
+header p{margin:8px 0 0;max-width:70ch;color:#dfe6ff}
+#stage{position:relative;background:var(--zone);height:clamp(320px,54vh,600px);touch-action:none;cursor:grab}
+#stage:active{cursor:grabbing}
+#stage canvas{display:block;width:100%;height:100%}
+.tag{position:absolute;transform:translate(-50%,0);font:600 15px "Space Grotesk",Inter,sans-serif;white-space:nowrap;pointer-events:none;padding:2px 8px;border-radius:4px;background:var(--bg)}
+.tag small{display:block;font:400 13px Inter,sans-serif;color:var(--muted)}
+#status{position:absolute;left:16px;top:12px;font-size:14px;color:var(--muted)}
+#readout{position:absolute;right:16px;top:12px;text-align:right;font:600 15px "Space Grotesk",Inter,sans-serif}
+#readout span{display:block;font:400 13px Inter,sans-serif;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding-block:14px;border-bottom:1px solid var(--line)}
+button,select{font:600 16px Inter,sans-serif;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 16px}
+button#play{background:var(--cobalt);color:#fff;border-color:var(--cobalt);min-width:104px}
+button:focus-visible,select:focus-visible,input:focus-visible,svg:focus-visible{outline:3px solid var(--n2);outline-offset:2px}
+#scrub{flex:1 1 220px;accent-color:var(--cobalt);height:44px}
+label{font-size:14px;color:var(--muted)}
+#chart{display:block;width:100%;height:260px;margin-top:12px;cursor:pointer}
+#chart text{font:13px Inter,sans-serif;fill:var(--muted)}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--muted);margin-top:6px}
+.key b{display:inline-block;width:18px;height:4px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0;border-top:2px solid var(--ink);margin-top:28px}
+.figs div{padding:14px 16px 16px 0;border-bottom:1px solid var(--line)}
+.figs strong{display:block;font:600 clamp(26px,3vw,34px)/1.1 "Space Grotesk",Inter,sans-serif}
+.figs span{font-size:14px;color:var(--muted)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px 40px;padding-block:28px 48px}
+.notes p{margin:0 0 12px;max-width:68ch}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1 id="title">Held together, the two nodes turn as one</h1>
+<p id="lede">Two sensor nodes recorded on their own clocks, put on one timeline afterwards. Press play: in the shaded stretch they were held together, and they move identically.</p>
+</div></header>
+
+<div id="stage"><div id="status">Loading recording…</div><div id="readout"></div></div>
+
+<main class="band"><div class="wrap">
+<div class="controls">
+<button id="play" type="button">Play</button>
+<input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Position in the recording">
+<label for="speed">Speed</label>
+<select id="speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+</div>
+
+<svg id="chart" role="img" aria-label="Rotation speed of both nodes and the angle between their orientations over time" tabindex="0"></svg>
+<div class="key"><span><b style="background:var(--n1)"></b>Node 1 rotation speed</span><span><b style="background:var(--n2)"></b>Node 2 rotation speed</span><span><b style="background:var(--diff)"></b>Angle between the two orientations</span><span><b style="background:var(--shared);height:12px"></b>Held together</span></div>
+
+<div class="figs" id="figs"></div>
+
+<div class="notes">
+<div>
+<h2>What you are seeing</h2>
+<p>Each block is one node, drawn in its own axes: red is x, green is y, blue is z. Its orientation comes from its gyroscope, with tilt pulled back to gravity whenever it is not being shaken hard.</p>
+<p>Node 2 sat at a different angle in the bundle. While the two were held together their gyroscopes saw the same rotation in different axes; the rotation that best matches them is applied to node 2, and its heading is matched to node 1's in the middle of that stretch. So identical movement shows as identical blocks.</p>
+</div>
+<div>
+<h2>What to keep in mind</h2>
+<p>There is no compass, so heading (turning about the vertical) slowly drifts apart once the nodes are separate. Tilt does not drift.</p>
+<p>The timeline comes from matching the shared movement, not from a shared clock. Clock drift could not be measured in a recording this short, so it is taken as zero.</p>
+<p>Drag the scene to look from another side. Click the chart to jump to a moment.</p>
+</div>
+</div>
+</div></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const stage = $('stage'), status = $('status'), readout = $('readout');
+// A theme colour as the browser resolves it, which 3D materials need.
+const css = name => {
+  const probe = document.createElement('span');
+  probe.style.color = 'var(' + name + ')';
+  document.body.append(probe);
+  const value = getComputedStyle(probe).color;
+  probe.remove();
+  return value;
+};
+
+async function load() {
+  const res = await fetch('data.json');
+  if (!res.ok) throw new Error('data.json: ' + res.status);
+  const reader = res.body.getReader();
+  const parts = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    got += value.length;
+    status.textContent = 'Loading recording… ' + Math.round(got / 1024) + ' KB';
+  }
+  const all = new Uint8Array(got);
+  let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.length; }
+  return JSON.parse(new TextDecoder().decode(all));
+}
+
+function start(data) {
+  status.textContent = '';
+  const N = data.frames, fps = data.fps, nodes = data.nodes;
+  const together = data.shared[0];
+  const inside = [], outside = [];
+  data.difference_deg.forEach((d, f) => {
+    const t = f / fps;
+    if (t >= together[0] && t <= together[1]) inside.push(d);
+    else if (!data.shared.some(s => t >= s[0] && t <= s[1])) outside.push(d);
+  });
+  const mean = a => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+  const figs = [
+    [mean(inside).toFixed(1) + '°', 'apart on average while held together'],
+    [mean(outside).toFixed(0) + '°', 'apart on average when moved separately'],
+    [String(nodes[1].fit_deg) + '°', 'gyroscope disagreement while held together, after matching axes'],
+    [(nodes[1].offset_s >= 0 ? '+' : '−') + Math.abs(nodes[1].offset_s).toFixed(3) + ' s', 'node 2 clock to node 1 clock; match score ' + data.start_score],
+  ];
+  $('figs').innerHTML = figs.map(() => '<div><strong></strong><span></span></div>').join('');
+  [...$('figs').children].forEach((el, i) => {
+    el.firstChild.textContent = figs[i][0];
+    el.lastChild.textContent = figs[i][1];
+  });
+
+  // Scene
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  stage.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+  const target = new THREE.Vector3(0, 0.3, 0);
+  let azimuth = 0.55, elevation = 0.42, distance = 9;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8890a8, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+  sun.position.set(4, 8, 5);
+  scene.add(sun);
+  const grid = new THREE.GridHelper(12, 24);
+  grid.position.y = -1.3;
+  scene.add(grid);
+
+  // Data uses z up; the scene uses y up.
+  const world = new THREE.Group();
+  world.rotation.x = -Math.PI / 2;
+  scene.add(world);
+
+  const bodies = [], tags = [];
+  const colours = ['--n1', '--n2'];
+  nodes.forEach((node, i) => {
+    const holder = new THREE.Group();
+    holder.position.set(i === 0 ? -1.9 : 1.9, 0, 0.3);
+    world.add(holder);
+    const body = new THREE.Group();
+    holder.add(body);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.75, 0.32), new THREE.MeshStandardMaterial({ color: new THREE.Color(css(colours[i])), roughness: 0.55 }));
+    body.add(board);
+    const usb = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.9, 0.3), new THREE.MeshStandardMaterial({ color: 0xb8bcc8, metalness: 0.6, roughness: 0.3 }));
+    usb.position.set(1.12, 0, 0.12);
+    body.add(usb);
+    const cell = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.5, 0.5), new THREE.MeshStandardMaterial({ color: 0xc9ccd6, roughness: 0.4, metalness: 0.2 }));
+    cell.position.z = -0.42;
+    body.add(cell);
+    [[1, 0, 0, 0xe03131], [0, 1, 0, 0x2f9e44], [0, 0, 1, 0x1c7ed6]].forEach(([x, y, z, c]) => {
+      body.add(new THREE.ArrowHelper(new THREE.Vector3(x, y, z), new THREE.Vector3(0, 0, 0), 1.7, c, 0.3, 0.16));
+    });
+    bodies.push(body);
+    const tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.style.color = 'var(' + colours[i] + ')';
+    tag.textContent = 'Node ' + (i + 1);
+    const small = document.createElement('small');
+    small.textContent = '…' + node.device.slice(-6) + ' · ' + node.file;
+    tag.append(small);
+    stage.append(tag);
+    tags.push({ el: tag, holder });
+  });
+
+  function placeCamera() {
+    camera.position.set(
+      target.x + distance * Math.cos(elevation) * Math.sin(azimuth),
+      target.y + distance * Math.sin(elevation),
+      target.z + distance * Math.cos(elevation) * Math.cos(azimuth));
+    camera.lookAt(target);
+  }
+  let drag = null;
+  stage.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, a: azimuth, b: elevation }; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', e => {
+    if (!drag) return;
+    azimuth = drag.a - (e.clientX - drag.x) * 0.008;
+    elevation = Math.max(-0.2, Math.min(1.4, drag.b + (e.clientY - drag.y) * 0.006));
+    draw();
+  });
+  stage.addEventListener('pointerup', () => { drag = null; });
+  stage.addEventListener('wheel', e => { e.preventDefault(); distance = Math.max(5, Math.min(18, distance * (1 + e.deltaY * 0.001))); draw(); }, { passive: false });
+
+  // Timeline
+  const svg = $('chart'), scrub = $('scrub');
+  scrub.max = String(N - 1);
+  let frame = 0, playing = false, last = 0, speed = 1;
+  const maxRot = Math.max(50, ...nodes.flatMap(n => n.rot));
+  function chart() {
+    const W = svg.clientWidth, H = svg.clientHeight, L = 44, R = 8, top = 8, mid = 150, bottom = H - 26;
+    const x = f => L + (W - L - R) * f / (N - 1);
+    const step = Math.max(1, Math.floor(N / (W - L - R)));
+    const line = (vals, scale, y0, y1) => {
+      let d = '';
+      for (let f = 0; f < N; f += step) d += (f ? 'L' : 'M') + x(f).toFixed(1) + ' ' + (y1 - (y1 - y0) * Math.min(1, vals[f] / scale)).toFixed(1);
+      return d;
+    };
+    const bands = data.shared.map(s => `<rect x="${x(s[0] * fps)}" y="${top}" width="${x(s[1] * fps) - x(s[0] * fps)}" height="${bottom - top}" fill="var(--shared)"/>`).join('');
+    const ticks = [];
+    const total = (N - 1) / fps;
+    for (let t = 0; t <= total; t += total > 60 ? 10 : 5) ticks.push(`<text x="${x(t * fps)}" y="${H - 6}" text-anchor="middle">${t} s</text>`);
+    svg.innerHTML = bands +
+      `<text x="${L - 6}" y="${top + 12}" text-anchor="end">${Math.round(maxRot)}</text><text x="${L - 6}" y="${mid - 2}" text-anchor="end">0</text>` +
+      `<text x="${L + 6}" y="${top + 14}">rotation speed, degrees per second</text>` +
+      `<path d="${line(nodes[0].rot, maxRot, top, mid)}" fill="none" stroke="var(--n1)" stroke-width="1.5"/>` +
+      `<path d="${line(nodes[1].rot, maxRot, top, mid)}" fill="none" stroke="var(--n2)" stroke-width="1.5" opacity="0.85"/>` +
+      `<line x1="${L}" x2="${W - R}" y1="${mid + 10}" y2="${mid + 10}" stroke="var(--line)"/>` +
+      `<text x="${L - 6}" y="${mid + 26}" text-anchor="end">180°</text><text x="${L - 6}" y="${bottom}" text-anchor="end">0°</text>` +
+      `<text x="${L + 6}" y="${mid + 28}">angle between the two orientations</text>` +
+      `<path d="${line(data.difference_deg, 180, mid + 14, bottom)}" fill="none" stroke="var(--diff)" stroke-width="1.8"/>` +
+      ticks.join('') +
+      `<line id="head" y1="${top}" y2="${bottom}" stroke="var(--cobalt)" stroke-width="2"/>`;
+    head();
+  }
+  function head() {
+    const h = svg.querySelector('#head');
+    if (!h) return;
+    const W = svg.clientWidth, L = 44, R = 8;
+    const px = L + (W - L - R) * frame / (N - 1);
+    h.setAttribute('x1', px);
+    h.setAttribute('x2', px);
+  }
+  const seek = e => {
+    const r = svg.getBoundingClientRect(), L = 44, R = 8;
+    frame = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left - L) / (r.width - L - R))) * (N - 1));
+    draw();
+  };
+  svg.addEventListener('click', seek);
+  svg.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      frame = Math.max(0, Math.min(N - 1, frame + (e.key === 'ArrowRight' ? fps : -fps)));
+      draw();
+      e.preventDefault();
+    }
+  });
+  scrub.addEventListener('input', () => { frame = Number(scrub.value); draw(); });
+  $('speed').addEventListener('change', e => { speed = Number(e.target.value); });
+  $('play').addEventListener('click', () => {
+    playing = !playing;
+    if (playing && frame >= N - 1) frame = 0;
+    $('play').textContent = playing ? 'Pause' : 'Play';
+    last = performance.now();
+    if (playing) requestAnimationFrame(tick);
+  });
+  function tick(now) {
+    if (!playing) return;
+    frame = Math.min(N - 1, frame + (now - last) / 1000 * fps * speed);
+    last = now;
+    if (frame >= N - 1) { playing = false; $('play').textContent = 'Play'; }
+    draw();
+    if (playing) requestAnimationFrame(tick);
+  }
+
+  const v = new THREE.Vector3();
+  function draw() {
+    const f = Math.round(frame);
+    nodes.forEach((node, i) => {
+      const q = node.q;
+      bodies[i].quaternion.set(q[f * 4 + 1], q[f * 4 + 2], q[f * 4 + 3], q[f * 4]);
+    });
+    placeCamera();
+    renderer.render(scene, camera);
+    const W = stage.clientWidth, H = stage.clientHeight;
+    tags.forEach(t => {
+      t.holder.getWorldPosition(v);
+      v.y -= 1.9;
+      v.project(camera);
+      t.el.style.left = ((v.x + 1) / 2 * W) + 'px';
+      t.el.style.top = ((1 - v.y) / 2 * H) + 'px';
+    });
+    const t = f / fps;
+    const held = data.shared.some(s => t >= s[0] && t <= s[1]);
+    readout.textContent = t.toFixed(1) + ' s';
+    const sub = document.createElement('span');
+    sub.textContent = (held ? 'held together · ' : '') + data.difference_deg[f].toFixed(0) + '° apart';
+    readout.append(sub);
+    scrub.value = String(f);
+    head();
+  }
+  function size() {
+    renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+    camera.aspect = stage.clientWidth / stage.clientHeight;
+    camera.updateProjectionMatrix();
+    chart();
+    draw();
+  }
+  const ro = new ResizeObserver(size);
+  ro.observe(stage);
+  ro.observe(svg);
+  frame = Math.round(Math.max(0, together[0] - 2) * fps);
+  size();
+}
+
+if (!window.THREE) status.textContent = 'The 3D library did not load.';
+else load().then(start).catch(err => { status.textContent = 'Could not load the recording: ' + err.message; });
+}
+</script>
+</body>
+</html>
