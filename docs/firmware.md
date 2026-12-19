@@ -8,8 +8,8 @@ writes everything to a microSD card. There is no radio in this version.
 > Boards 1.1.13, arduino-cli 1.6.0; 71 kB, 8 % of flash), and the file format has a passing
 > round-trip test. It has run on **one wired node**: upload, self-check, the card as a USB drive on
 > a Mac, card format, and a first 70-second recording on battery that decoded without a single
-> gap or error. Results are under "First recording on hardware" below. Not tested yet: stopping by
-> cutting power, long recordings, cold, and more than one node.
+> gap or error, and two more that were stopped by switching off. Results are under "First recording
+> on hardware" below. Not tested yet: long recordings, cold, and more than one node.
 
 ## Build and flash
 
@@ -344,13 +344,40 @@ A constant offset of a whole number of samples between anchor and sample cannot 
 one node's data. It would be the same on every node running this firmware, so it does not affect
 aligning nodes with each other.
 
+### Second test: controlled movements, stopped by switching off
+
+Same node and day. Two recordings, of 6 and 54 seconds, both ended by cutting power. The longer one
+followed a script: held still, turned onto one side, turned onto another, large slow movements,
+then shaking.
+
+| What | Result |
+|---|---|
+| Stopping by power cut | Both files decoded completely: no damaged record, no cut-off record at the end |
+| Errors | 0 overruns, 0 card errors, 0 dropped sets, 0 sensor bus errors |
+| Sample rate and jitter | 432.14 Hz; time-mark jitter 3 µs standard deviation, 15 µs worst |
+| Script visible in the data | Three steady poses, then about 7 s of large movement, then 5 s of shaking up to 4.7 g and 400 degrees/s |
+| Gyroscope against accelerometer | Between poses the gravity direction turned by 60, 124 and 65 degrees. Rotation integrated from the gyroscope predicted the new direction to within 2.3, 3.0 and 0.7 degrees |
+| LED | Dark, then 2 s steady green, then short flashes, as designed |
+
+What this adds:
+
+- **A recording survives being switched off.** Two out of two so far.
+- **Gyroscope and accelerometer axes agree** in order, sign and scale. With two gyroscope axes
+  swapped or the signs flipped, the same check is off by about 80 degrees.
+- **The measured sample rate is the right time base.** Using the nominal 416 Hz instead made the
+  third prediction worse: 4.5 degrees off, against 0.7.
+- **The LED polarity is right.**
+
+The node was hand-held in the "still" phases: gravity crept by about 3 degrees during the first
+one. So the noise seen at rest (about 0.5 to 0.9 degrees/s and 6 to 11 mg) is not the sensor's own
+noise, and the gyroscope's resting offset (about 2.3 degrees/s on one axis) is only roughly known.
+A recording with the node lying on a table would give both.
+
 ## Not yet confirmed on hardware
 
 | Assumption | Where | How to check |
 |---|---|---|
 | The battery divider is 1 MΩ over 510 kΩ | `config.h` | Compare the self-check's battery value with a multimeter |
-| The LEDs light when their pin is low | `config.h` | Steady green for 2 s after switching on, then short flashes |
-| A recording survives being stopped by cutting power | design | Switch off mid-recording, decode the file |
 | The 0.8 s sensor buffer is enough to ride out slow card writes | design | "overruns" stays 0 over hours, also in the cold |
 | Which physical direction each of x, y and z is | sensor mounting | Lay the node on each face and note which axis reads 1 g |
 
