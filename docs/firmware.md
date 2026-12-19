@@ -102,9 +102,10 @@ node before it goes under clothing. After that:
   a sensor that answers but delivers no samples.
 - The flash is 100 ms long. If it is hard to see in sunlight, raise `LED_LOGGING_FLASH_MS` in
   `config.h`.
-- The start-up colours and the longer flash compile but have not run on a board yet. They were
-  added after a node recorded on battery four times while its owner saw no light at all; the cause
-  of that is not known.
+- On the first node, green is invisible and blue very dim, on USB as well as on battery, while
+  red is bright. Its supply is a normal 3.31 V and every LED pin reads the level it is driven to,
+  so the cause is on the board between the pins and the LED, or over the LED. On that node a
+  recording shows no visible light at all.
 
 ### Self-check over USB
 
@@ -113,6 +114,9 @@ identifier, whether the crystal clock started, the card size, one accelerometer 
 values together should amount to about 1 g for a node at rest), how many reads, writes and errors
 the computer has caused on the card, and the battery voltage. `F` starts a card format instead,
 see below.
+
+The report also shows the processor's own supply voltage, which should be about 3300 mV. Green
+and blue LEDs need nearly 3 V, so a low supply would show first as dim green and blue.
 
 Press `L` for an LED test: red, green, blue and then all three stay on for 3 seconds each. The
 console also says which pins read as driven, so a pin shorted to something shows up there.

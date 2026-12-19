@@ -65,6 +65,15 @@ void onImuInterrupt() {
   g_edgeSeen = true;
 }
 
+// The processor's own supply, normally 3.3 V. Green and blue LEDs need nearly 3 V to light, so a
+// low supply shows first as dim green and blue.
+uint16_t readSupplyMv() {
+  analogReference(AR_INTERNAL);  // 3.6 V full scale: the 3.0 V range used for the battery is too small
+  const uint32_t raw = analogReadVDD();
+  analogReference(AR_INTERNAL_3_0);
+  return static_cast<uint16_t>(raw * 3600UL / 4096UL);
+}
+
 uint16_t readBatteryMv() {
   // 12-bit reading against a 3.0 V full scale, taken behind the board's battery divider.
   const uint32_t raw = analogRead(PIN_VBAT);
@@ -329,6 +338,9 @@ void printReport() {
   Serial.print("battery:    ");
   Serial.print(readBatteryMv());
   Serial.println(" mV (unconfirmed divider, see config.h)");
+  Serial.print("supply:     ");
+  Serial.print(readSupplyMv());
+  Serial.println(" mV (the processor's own supply, normally about 3300)");
   Serial.println("keys:       L = LED test; F = erase and format the card (asks first);");
   Serial.println("            any other key = this report");
 }
