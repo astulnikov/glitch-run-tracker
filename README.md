@@ -15,7 +15,7 @@ This repository holds the node hardware design, the node firmware and the laptop
 | Node firmware, step 1 (stand-alone logger) | Runs on one wired node. A first 70 s recording on battery decoded with no gaps or errors |
 | Log file format and laptop decoder | Written; a round-trip test passes on a laptop |
 | Time alignment across nodes | Tool written. Two real nodes aligned to within a few milliseconds in a 50-second test; drift over a long session not yet tested |
-| Body reconstruction, animation | Not started |
+| Body reconstruction, animation | Not started. A 3D replay of each node's orientation exists, as a first look at the data |
 
 What has been measured on hardware so far, and what is still open, is in
 [docs/firmware.md](docs/firmware.md#first-recording-on-hardware).
@@ -28,6 +28,8 @@ tools/decode_log.py     reads a node's log file, prints a summary, writes CSV
 tools/test_decode_log.py  round-trip test: firmware encoder -> file -> decoder
 tools/align_logs.py     puts several nodes' recordings on one timeline
 tools/test_align_logs.py  test of the alignment on simulated nodes
+tools/orientation.py    each node's orientation over time (simple filter, for viewing)
+tools/make_viewer.py    builds a 3D replay of aligned nodes (page in tools/viewer/)
 docs/                   design, hardware, firmware, research
 ```
 
@@ -57,6 +59,19 @@ With recordings from several nodes that were moved together at the start and the
 ```bash
 python3 tools/align_logs.py NODE1.GRL NODE2.GRL NODE3.GRL --csv-dir aligned/
 ```
+
+To watch aligned nodes in 3D (`--still` takes a recording from the same node that has a still
+moment, for its gyroscope's resting offset):
+
+```bash
+python3 tools/make_viewer.py NODE1.GRL NODE2.GRL --still NODE1_EARLIER.GRL --out viewer/
+```
+
+```bash
+cd viewer && python3 -m http.server
+```
+
+Then open http://localhost:8000 in a browser.
 
 To check the laptop tools (Python 3; the first test also needs a C++ compiler):
 
