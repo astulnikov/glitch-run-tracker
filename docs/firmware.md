@@ -131,6 +131,11 @@ formatting the same card with the node, mounting took 3.1 seconds.
 
 If a card does not appear, or appears and vanishes after 20 seconds, this is the cause.
 
+One other cause was found and fixed: on a cold plug-in the node could show up as a serial port
+only, with no drive at all. The computer had read the node's list of USB functions before the
+drive was added to it. The node now always re-announces itself after adding the drive. The fix
+was seen to work after a firmware upload; a cold plug-in with the fix has not been tried yet.
+
 Larger cards have larger tables at the same cluster size. A 32 GB card as bought (16 KB clusters,
 a table of about 7.6 MB) took 19.0 seconds to mount through a second node: it mounted, with one
 second to spare. After formatting with the node (32 KB clusters, half that table) the same card

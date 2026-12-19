@@ -85,13 +85,13 @@ void begin(bool cardReady) {
   g_msc.setUnitReady(false);
   g_msc.begin();
 
-  // The board package starts USB before setup() runs. If the computer has already listed the
-  // device, it has to be re-attached for the drive to appear.
-  if (TinyUSBDevice.mounted()) {
-    TinyUSBDevice.detach();
-    delay(10);
-    TinyUSBDevice.attach();
-  }
+  // The board package starts USB before setup() runs, so the computer may already have read the
+  // list of interfaces, without the drive in it. Re-attach always, so that it reads the list
+  // again. Checking mounted() first is not enough: a computer that has read the list but not yet
+  // finished setting the device up reports "not mounted", and then never learns of the drive.
+  TinyUSBDevice.detach();
+  delay(20);
+  TinyUSBDevice.attach();
 
   if (cardReady) {
     g_msc.setCapacity(storage::card().card()->sectorCount(), 512);
