@@ -77,7 +77,7 @@ The node has no buttons. Its mode depends on USB power when it starts.
 Plugging or unplugging USB restarts the node into the other mode. A USB charger without a computer
 also counts as USB power, so a node does not log while charging.
 
-- **Start recording:** switch the node on with nothing plugged in, and wait for the steady green.
+- **Start recording:** switch the node on with nothing plugged in, and wait for the steady red.
 - **Stop recording:** switch it off or plug it in. At most the last 2 seconds are lost on a
   power cut.
 - **Copy files:** plug into a computer, copy the `.GRL` files, delete them from the card if you
@@ -90,27 +90,29 @@ At every start, on battery or on USB, the LED first shows **red, green and blue 
 half a second in all. That only says the node has power and its LED works. A node that shows
 nothing when power is applied has no power.
 
-On battery the LED then stays dark for about 2 seconds and shows **steady green for 2 seconds**:
+On battery the LED then stays dark for about 2 seconds and shows **steady red for 2 seconds**:
 the first samples are on the card and would survive a power cut. This is the moment to check a
 node before it goes under clothing. After that:
 
 | Pattern (repeats every 2 s) | Meaning |
 |---|---|
-| One short green flash | Recording: samples were stored within the last second |
-| One red flash | Card and sensor answer, but no samples are arriving |
+| One short red flash | Recording: samples were stored within the last second |
 | Two red flashes | Card problem: missing, not FAT32, wiring, or a failed write |
 | Three red flashes | Motion sensor not answering |
+| Four red flashes | Card and sensor answer, but no samples are arriving |
 | Blue, 1 s on, 1 s off | Docked, card available as a drive |
 
-- The green flash stops within a second if samples stop being stored, whatever the cause.
+- Recording is shown in red so that every node behaves the same: the first node's green does
+  not light. Errors are always a series of flashes, so one short flash only ever means recording.
+- The recording flash stops within a second if samples stop being stored, whatever the cause.
 - In logging mode the node retries a failed card or sensor every 5 seconds. It does not yet restart
   a sensor that answers but delivers no samples.
 - The flash is 100 ms long. If it is hard to see in sunlight, raise `LED_LOGGING_FLASH_MS` in
   `config.h`.
 - On the first node, green is invisible and blue very dim, on USB as well as on battery, while
   red is bright. Its supply is a normal 3.31 V and every LED pin reads the level it is driven to,
-  so the cause is on the board between the pins and the LED, or over the LED. On that node a
-  recording shows no visible light at all.
+  so the cause is on the board between the pins and the LED, or over the LED. Recording signals
+  are red for this reason; its docked signal, blue, is barely visible.
 
 ### Self-check over USB
 
@@ -234,7 +236,7 @@ All in `firmware/node_logger/config.h`:
 | `SD_SPI_MHZ_DOCKED` | 16 | Card bus speed as a USB drive. At 8 a Mac dropped the drive, see "Formatting cards" |
 | `IMU_WATERMARK_SETS` | 32 | Samples the sensor collects before waking the processor (77 ms) |
 | `STORAGE_SYNC_MS` | 2000 | How much data a power cut can cost |
-| `LED_LOGGING_FLASH_MS` | 100 | Length of the green recording flash |
+| `LED_LOGGING_FLASH_MS` | 100 | Length of the red recording flash |
 | `LED_LAMP_TEST_MS` | 150 | Length of each of the three colours shown at start |
 | `LOW_BATTERY_MV` | 0 (off) | Stop logging below this voltage. Enable only after checking the battery reading against a multimeter |
 
@@ -457,7 +459,7 @@ then shaking.
 | Sample rate and jitter | 432.14 Hz; time-mark jitter 3 µs standard deviation, 15 µs worst |
 | Script visible in the data | Three steady poses, then about 7 s of large movement, then 5 s of shaking up to 4.7 g and 400 degrees/s |
 | Gyroscope against accelerometer | Between poses the gravity direction turned by 60, 124 and 65 degrees. Rotation integrated from the gyroscope predicted the new direction to within 2.3, 3.0 and 0.7 degrees |
-| LED | Dark, then 2 s steady green, then short flashes, as designed |
+| LED | Dark, then 2 s steady green, then short flashes, as designed at the time (recording is now shown in red) |
 
 What this adds:
 

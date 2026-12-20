@@ -515,7 +515,7 @@ void periodicLogging() {
     led::set(led::kErrorNoData);
   } else if (!g_startConfirmed) {
     // Samples are flowing but none is confirmed on the card yet: stay dark until the first
-    // flush succeeds, so green always means data that survives a power cut.
+    // flush succeeds, so the steady red always means data that survives a power cut.
     led::set(led::kOff);
   } else if (nowMs - g_confirmStartMs < LED_START_CONFIRM_MS) {
     led::set(led::kStartConfirmed);

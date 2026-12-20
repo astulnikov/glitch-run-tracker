@@ -87,7 +87,7 @@ the XIAO already.
 2. Solder the six wires to the breakout, keep them under 5 cm.
 3. Insert a FAT32 card, plug in USB and confirm the card appears as a drive.
 4. Add the switch and battery. Unplug USB, switch on, and look for 2 seconds of steady
-   green followed by a green flash every 2 seconds.
+   red followed by a short red flash every 2 seconds.
 5. Record a minute, plug in, copy the file and decode it.
 6. Only then put the node in a case or seal it.
 
