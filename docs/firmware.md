@@ -24,6 +24,11 @@ Board package: **Seeed nRF52 Boards** (version 1.1.13 at the time of writing). D
 3. *Tools → Board*: **Seeed XIAO nRF52840 Sense**.
 4. Open `firmware/node_logger/node_logger.ino` and upload.
 
+A board fresh from the factory does not answer the upload tool's request to restart into its
+bootloader, so the first upload fails with "No data received on serial port". Press the reset
+button twice quickly: the board shows up as a `XIAO-SENSE` drive, and the upload then works. Once
+this firmware is on it, later uploads need no button.
+
 ### Command line
 
 ```bash
@@ -125,6 +130,16 @@ console also says which pins read as driven, so a pin shorted to something shows
 
 Format cards with the node itself, or with the SD Association's "SD Memory Card Formatter". Do not
 use macOS Disk Utility.
+
+A card the node cannot use still shows its size in the self-check, so check the format, not just
+the size. Two cards so far would not have worked as bought or as erased:
+
+- One came with a GUID partition table and five partitions macOS did not recognise, apparently
+  left over from some device image.
+- Disk Utility's "MS-DOS (FAT)" erase of that card kept a GUID partition table, with an EFI
+  partition ahead of the FAT32 volume. The card library in the board package reads only the older
+  Master Boot Record scheme, so the node would not find the volume. Disk Utility offers a "Master
+  Boot Record" scheme only when the whole device is selected, and it chose 8 KB clusters.
 
 To format with the node, which also works for a card sealed inside it:
 
@@ -419,6 +434,15 @@ aligning nodes with each other.
 A second node, built with the 100 µF capacitor across the card's supply, was flashed and checked
 on USB (19 December 2026): crystal clock started, 32 GB card found, sensor reads 1.0 g at rest,
 card usable as a drive with no card errors. It has not recorded on battery yet.
+
+### Third node
+
+A third node (`A36F9439C4E69ECD`) was flashed and checked on USB (20 December 2026): crystal clock
+started, 16 GB card found, sensor reads 1.0 g at rest, supply 3.30 V, no card errors. It came with
+factory firmware and needed the double reset press for its first upload. Its card was formatted
+with the node (Master Boot Record, FAT32, 32 KB clusters) after a Disk Utility erase left a GUID
+table; it then mounted after a replug, with 1.6 seconds of card reading. It has not recorded on
+battery yet.
 
 ### Second test: controlled movements, stopped by switching off
 
