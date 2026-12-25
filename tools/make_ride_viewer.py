@@ -15,10 +15,14 @@ the app's clock:
 Then, for the chosen run:
 3. The node's orientation comes from orientation.track, with the gyroscope offset taken from the
    stillest 20 seconds of the lift before it.
-4. Heading drifts without a compass, so it is pulled towards the GPS direction of travel: the
-   difference between the two, averaged over a minute, is removed. Turns shorter than that keep
-   the node's own detail.
-5. Position is the GPS track in metres east and north of the run's start, smoothed over 2 s.
+4. The node rode in a trouser pocket at the right hip and shifted between runs, so its angle
+   against the hips is fitted for each run: the hips' "up" is the average direction of gravity
+   over the run, and their side-to-side axis is the node axis lying flattest across it. The
+   replay shows the hips, not the node.
+5. Heading drifts without a compass, so the hips' side-to-side axis is pulled towards the GPS
+   direction of travel, averaged over a minute: a snowboarder rides sideways, hips along the
+   board. Turns shorter than that keep the node's own detail.
+6. Position is the GPS track in metres east and north of the run's start, smoothed over 2 s.
    Height comes from the phone's barometer, which is far smoother than GPS height, shifted to
    match GPS height on average.
 """
@@ -170,8 +174,39 @@ def find_lag(times, gyro, turn, fixes, t0):
     return coarse, lag, score(lag), len(points)
 
 
+def hips_in_node(acc):
+    """Rotation from the hips' axes to the node's, from the run's accelerations: z is the average
+    direction of gravity (up), x the node axis lying flattest across it (side to side)."""
+    mean = [sum(a[i] for a in acc) / len(acc) for i in range(3)]
+    norm = math.sqrt(sum(c * c for c in mean))
+    up = [c / norm for c in mean]
+    axes = [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)]
+    e = min(axes, key=lambda a: abs(sum(x * y for x, y in zip(a, up))))
+    dot = sum(x * y for x, y in zip(e, up))
+    x = [e[i] - dot * up[i] for i in range(3)]
+    n = math.sqrt(sum(c * c for c in x))
+    x = [c / n for c in x]
+    y = [up[1] * x[2] - up[2] * x[1], up[2] * x[0] - up[0] * x[2], up[0] * x[1] - up[1] * x[0]]
+    # Quaternion from the matrix whose columns are the hips' axes in node coordinates.
+    m = [[x[0], y[0], up[0]], [x[1], y[1], up[1]], [x[2], y[2], up[2]]]
+    trace = m[0][0] + m[1][1] + m[2][2]
+    if trace > 0:
+        w = math.sqrt(1 + trace) / 2
+        q = (w, (m[2][1] - m[1][2]) / (4 * w), (m[0][2] - m[2][0]) / (4 * w), (m[1][0] - m[0][1]) / (4 * w))
+    else:
+        i = max(range(3), key=lambda k: m[k][k])
+        j, k = (i + 1) % 3, (i + 2) % 3
+        r = math.sqrt(1 + m[i][i] - m[j][j] - m[k][k])
+        v = [0.0, 0.0, 0.0]
+        v[i] = r / 2
+        v[j] = (m[j][i] + m[i][j]) / (2 * r)
+        v[k] = (m[k][i] + m[i][k]) / (2 * r)
+        q = ((m[k][j] - m[j][k]) / (2 * r), v[0], v[1], v[2])
+    return orient.qnorm(q), up
+
+
 def yaw_of(q):
-    """Direction the node's x axis points in the horizontal plane, radians counter-clockwise."""
+    """Direction the x axis points in the horizontal plane, radians counter-clockwise."""
     x = orient.qrotate(q, (1.0, 0.0, 0.0))
     return math.atan2(x[1], x[0])
 
@@ -256,7 +291,9 @@ def main(argv=None):
     samples = [(times[k], gyro[k], acc[k]) for k in range(pre, hi)]
     track = orient.track(samples, bias)
     ttimes = [t + lag for t, _ in track]   # app time from here on
-    quats = [q for _, q in track]
+    mounting, up = hips_in_node(acc[lo:hi])
+    print("hips' up in node axes: %.2f %.2f %.2f" % tuple(up))
+    quats = [orient.qmul(q, mounting) for _, q in track]   # the hips' orientation
 
     # Heading: pull the node's heading towards the direction of travel, averaged over a minute.
     lat0, lon0 = None, None
@@ -321,6 +358,7 @@ def main(argv=None):
         "lag_s": round(lag, 3), "device": header["device_id"], "file": os.path.basename(args.log),
         "vertical_m": round(run.get("verticalM", 0)), "distance_m": round(run.get("distanceM", 0)),
         "max_speed_kmh": round(run.get("maxSpeedMps", 0) * 3.6, 1),
+        "node_in_hips": [round(c, 4) for c in orient.qconj(mounting)],
         "q": q_out, "pos": p_out, "speed": speed_out, "turn": turn_out, "g": g_out,
     }
     os.makedirs(args.out, exist_ok=True)
