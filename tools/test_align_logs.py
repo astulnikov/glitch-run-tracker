@@ -60,7 +60,8 @@ def shake_weight(t):
 
 
 class SimNode:
-    def __init__(self, device_id, on_at_s, off_at_s, clock_error, rate_hz, axes, takes_part=True):
+    def __init__(self, device_id, on_at_s, off_at_s, clock_error, rate_hz, axes, takes_part=True,
+                 knocks=(), knock_g=4.0):
         self.device_id = device_id
         self.on_at_s = on_at_s
         self.off_at_s = off_at_s
@@ -68,6 +69,8 @@ class SimNode:
         self.rate_hz = rate_hz          # sample rate as counted on the node's own clock
         self.axes = axes                # how the node is turned: (source axis, sign) per axis
         self.takes_part = takes_part
+        self.knocks = sorted(knocks)  # true times of shared knocks
+        self.knock_g = knock_g        # how hard each knock arrives at this node
         self.own_rotation = Wobble(device_id * 10 + 1, 60.0, 0.3, 3.0)
         self.own_acceleration = Wobble(device_id * 10 + 2, 0.3, 0.3, 4.0)
         self.noise = random.Random(device_id * 10 + 3)
@@ -96,6 +99,10 @@ class SimNode:
             rotation = [r + (1.0 - weight) * v for r, v in zip(rotation, own_rotation)]
             force = [f + (1.0 - weight) * a for f, a in zip(force, own_acceleration)]
         gyro = [v + self.noise.gauss(0.0, 0.5) for v in self._turn(rotation)]
+        # A knock: an 8 ms triangular jolt along the node's own z axis.
+        for k in self.knocks:
+            if abs(true_s - k) < 0.004:
+                force[2] += self.knock_g * (1.0 - abs(true_s - k) / 0.004)
         accel = [v + self.noise.gauss(0.0, 0.004) for v in self._turn(force)]
         return gyro, accel
 
@@ -238,6 +245,57 @@ class AlignLogsTest(unittest.TestCase):
                             best_time, best_value = common_s, strength
             peaks.append(best_time)
         self.assertAlmostEqual(peaks[0], peaks[1], delta=0.004)
+
+
+class KnockAlignTest(unittest.TestCase):
+    """Nodes that never move together (one on a board, say), but all feel the same knocks."""
+
+    START_KNOCKS = (9.0, 9.7, 10.9, 11.3, 12.6)
+    END_KNOCKS = (84.0, 84.45, 85.6, 86.9)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.workdir = tempfile.TemporaryDirectory()
+        knocks = cls.START_KNOCKS + cls.END_KNOCKS
+        cls.sims = [
+            SimNode(0x11, on_at_s=0.0, off_at_s=97.0, clock_error=20e-6, rate_hz=432.15,
+                    axes=((0, 1), (1, 1), (2, 1)), takes_part=False, knocks=knocks, knock_g=5.0),
+            SimNode(0x22, on_at_s=4.21734, off_at_s=98.0, clock_error=-40e-6, rate_hz=409.70,
+                    axes=((1, -1), (2, 1), (0, -1)), takes_part=False, knocks=knocks, knock_g=2.5),
+        ]
+        cls.paths = []
+        for sim in cls.sims:
+            path = os.path.join(cls.workdir.name, "KNOCK_%02X.GRL" % sim.device_id)
+            sim.write_log(path)
+            cls.paths.append(path)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.workdir.cleanup()
+
+    def check(self, method):
+        nodes, alignments = align_logs.align_files(self.paths, WINDOW_S, method=method)
+        alignment = alignments[1]
+        offset, drift = expected_alignment(self.sims[0], self.sims[1])
+        self.assertEqual(alignment["start"]["method"], "knocks")
+        self.assertEqual(alignment["start"]["knocks"], len(self.START_KNOCKS))
+        self.assertEqual(alignment["end"]["knocks"], len(self.END_KNOCKS))
+        self.assertEqual(alignment["warnings"], [])
+        sim = self.sims[1]
+        for true_s in (sim.on_at_s + 1.0, 10.0, 50.0, 86.0, sim.off_at_s):
+            node_s = sim.node_time(true_s)
+            want = node_s * (1.0 + drift) + offset
+            self.assertAlmostEqual(align_logs.to_reference_time(alignment, node_s), want, delta=0.0005)
+
+    def test_knocks_method(self):
+        self.check("knocks")
+
+    def test_auto_falls_back_to_knocks(self):
+        self.check("auto")
+
+    def test_movement_alone_fails(self):
+        _, alignments = align_logs.align_files(self.paths, WINDOW_S, method="movement")
+        self.assertTrue(alignments[1]["warnings"])
 
 
 if __name__ == "__main__":

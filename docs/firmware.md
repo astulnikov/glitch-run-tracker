@@ -209,6 +209,18 @@ node with an added column of common time.
   as zero and keeps the offset from the first match.
 - **Without a second shared movement** the offset is still found, and drift is taken as zero.
 
+**Knocks, for nodes that cannot be held together,** such as one fixed to a snowboard. With all
+nodes mounted, give four or five sharp knocks at irregular intervals: hop and land hard with the
+board strapped on, or strike the board near a binding. Do it again before switching off. Every
+node feels each knock within a millisecond or two, and the tool finds the clock difference at
+which most of them coincide.
+
+- `--method auto` (the default) tries shared movement first and knocks when that fails;
+  `--method knocks` or `--method movement` forces one.
+- A knock is acceleration jumping at least 1.5 g above its surroundings; `--knock-g` changes that.
+  At least three knocks must coincide.
+- Irregular spacing matters, as with movement: evenly spaced knocks also line up one knock later.
+
 How well this works is known only in part:
 
 | Test | Result |
@@ -216,11 +228,14 @@ How well this works is known only in part:
 | Three simulated nodes, each with its own switch-on time, clock error, sample rate and orientation | Offset right to under 0.1 ms, drift to about 1 part per million |
 | A real recording against a copy of itself with a shifted, drifting clock, another sample rate, turned axes and added noise | Right to 0.1 to 0.4 ms at the matched moments; scores 0.98 to 1.00 |
 | Two unrelated real recordings | Scores 0.18: correctly flagged |
+| Two simulated nodes that never move together, sharing only five knocks at the start and four at the end, one feeling them half as hard | Offset right to 0.06 ms, drift to under 1 part per million. Movement alone fails on them, as it should |
 | Two real nodes moved together, 50-second test (19 December 2026) | Shared movement found clearly: score 0.99, against 0.1 to 0.3 where the nodes moved apart. Offset consistent to about 1 ms over the 12 seconds of shared movement; pieces of 4 seconds scatter by 3 to 5 ms. Drift not measurable in so short a test |
 
 Two real nodes held together agree less closely than a node and its own replayed copy: their
 movement correlates at 0.93 to 0.96 rather than 0.99 or more, so a single match is good to a few
 milliseconds rather than a fraction of one. That is within the target for body reconstruction.
+
+Knock matching has not been tried on real nodes yet: the two-node test contains shakes, not knocks.
 
 What is still open: drift over a real session, with shared movements minutes apart, and a check
 against something independent of the matching, such as a sharp tap on both nodes mid-recording.

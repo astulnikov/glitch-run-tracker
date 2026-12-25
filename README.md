@@ -53,7 +53,7 @@ docs/                   design, hardware, firmware, research
    python3 tools/decode_log.py LOG00001.GRL --csv run.csv
    ```
 
-With recordings from several nodes that were moved together at the start and the end
+With recordings from several nodes that were moved together, or knocked together, at the start and the end
 (see [docs/firmware.md](docs/firmware.md#aligning-nodes-in-time)):
 
 ```bash
